@@ -1,0 +1,106 @@
+# Flowboard
+
+A fast, polished Kanban board that runs entirely in your browser. No account, no server: your board is saved on your device and can be exported as JSON at any time.
+
+Built with React 19, TypeScript and Vite. Drag-and-drop uses [`@dnd-kit`](https://dndkit.com), animation uses [`motion`](https://motion.dev), icons come from `lucide-react`.
+
+## Quick start
+
+Requires Node.js 20 or newer.
+
+```bash
+npm install
+npm run dev          # http://localhost:5173
+```
+
+| Script              | What it does                                              |
+| ------------------- | --------------------------------------------------------- |
+| `npm run dev`       | Start the dev server with hot reload                      |
+| `npm run build`     | Type-check and create a production build in `dist/`       |
+| `npm run preview`   | Serve the production build locally (lighter than dev)     |
+| `npm run typecheck` | TypeScript only                                           |
+| `npm run lint`      | Lint with oxlint                                          |
+| `npm test`          | Run the unit tests (vitest)                               |
+| `npm run check`     | Typecheck, lint, tests and build in one go                |
+
+## Features
+
+**Board**
+- Drag cards between and within columns; drag columns by their header to reorder.
+- Add, rename, recolor and delete columns. Mark one column as "Done" (moving a card there stamps its completion date and fires a small confetti burst).
+- Optional work-in-progress limits per column; the counter turns red when exceeded.
+- Sort a column by priority from its menu.
+
+**Cards**
+- Title, description, priority, labels, assignees, due date and subtasks with progress.
+- Due dates show as overdue, soon or done. Quick-add with `Enter`; detailed editing in the card dialog.
+
+**Finding things**
+- Search, plus filters by priority, label and person. Non-matching cards are dimmed so the layout never jumps.
+- Command palette (`Ctrl/⌘ K`) runs actions, applies filters and jumps to any card.
+
+**Insights**
+- Completion ring, overdue and shipped-this-week counters, cards per column, open work by priority and per-person workload.
+
+**Safety net**
+- Undo/redo for moves, edits and deletes (with an Undo button on delete toasts).
+- JSON import/export, light and dark themes (follows your system by default), and sync between open tabs.
+
+## Keyboard
+
+Press `?` in the app to see this list.
+
+| Keys                | Action                                                    |
+| ------------------- | --------------------------------------------------------- |
+| `Ctrl/⌘ K`          | Command palette                                           |
+| `N`                 | New card in the first column                              |
+| `/`                 | Focus search                                              |
+| `I`                 | Toggle insights                                           |
+| `?`                 | Keyboard shortcuts                                        |
+| `Ctrl/⌘ Z`, `Ctrl/⌘ Shift Z` | Undo, redo                                       |
+| `↑` `↓` `←` `→`     | Move focus between cards and columns                      |
+| `E`                 | Open the focused card                                     |
+| `Delete`            | Delete the focused card (undoable)                        |
+| `Alt` + `←` `→`     | Send the focused card to the neighbouring column          |
+| `Alt` + `↑` `↓`     | Reorder the focused card within its column                |
+| `Space`             | Pick up / drop a card; arrows to move, `Esc` to cancel    |
+
+## Touch and mobile
+
+- Press and hold a card for a moment to pick it up; a normal swipe still scrolls the board. Supported browsers give a short vibration on pick-up and drop.
+- On phones the board shows one column at a time and snaps as you swipe. The card editor and insights open as bottom sheets (swipe down to close).
+- Buttons grow to 44px on touch devices.
+
+## Data and reliability
+
+- Everything is stored in `localStorage` under `flowboard.v1`. Clearing site data deletes the board, so use **Export board as JSON** (command palette) for backups.
+- Saved data and imported files are validated and repaired on load (`src/storage.ts`). Corrupt data falls back to the demo board instead of crashing; imports over 5 MB are rejected.
+- Saves are debounced and flushed when the tab is hidden or closed. A banner appears if the browser refuses to store data.
+- A render crash shows a recovery screen with Reload, Download backup and Reset data.
+- The card dialog, command palette, insights, shortcut sheet and confetti are code-split and load on demand. A skeleton shows while the app and these panels load.
+- Animation respects the system "reduce motion" setting.
+
+## Project structure
+
+```
+src/
+  App.tsx               Board shell: drag-and-drop, filters, shortcuts, toasts
+  store.ts              Reducer, undo/redo history, persistence hook
+  storage.ts            Load/save, validation and repair of untrusted data
+  types.ts, seed.ts     Data model, labels, team, demo board
+  utils.ts, ui.tsx      Helpers (due dates, click-outside), avatars, count-up
+  components/
+    Column.tsx          Column, header menu, quick-add composer
+    Card.tsx            Card view and its sortable wrapper
+    CardModal.tsx       Card editor (dialog on desktop, sheet on phones)
+    Palette.tsx         Command palette
+    Insights.tsx        Insights panel
+    Shortcuts.tsx       Keyboard cheat sheet
+    Skeletons.tsx       Loading placeholders
+    ErrorBoundary.tsx   Crash recovery screen
+  __tests__/            Reducer and validation tests
+```
+
+## Roadmap ideas
+
+Accounts and cross-device sync, real-time collaboration, multiple boards and templates, calendar and timeline views, comments and attachments, an archive with restore, browser (Playwright) tests and CI, and virtualised lists for very large columns.

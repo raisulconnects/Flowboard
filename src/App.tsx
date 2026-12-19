@@ -1,0 +1,447 @@
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, closestCenter, getFirstCollision,
+  pointerWithin, rectIntersection, useSensor, useSensors, MeasuringStrategy,
+  type CollisionDetection, type DragEndEvent, type DragOverEvent, type DragStartEvent, type UniqueIdentifier,
+} from '@dnd-kit/core'
+import { SortableContext, horizontalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
+import { AnimatePresence, LayoutGroup, MotionConfig, motion } from 'motion/react'
+import {
+  BarChart3, Keyboard, Command, Download, Filter, LayoutGrid, Moon, Plus, RotateCcw, Redo2, Search, Sparkles, Sun, Trash2, Undo2, Upload, X, Columns3, PartyPopper,
+} from 'lucide-react'
+import { useBoard } from './store'
+import { LABELS, PRIORITIES, TEAM, type Board, type Card, type Priority } from './types'
+import { seedBoard } from './seed'
+import { ColumnView } from './components/Column'
+import { CardView } from './components/Card'
+import type { Cmd } from './components/Palette'
+import { sanitizeBoard } from './storage'
+import { ModalSkeleton, PanelSkeleton } from './components/Skeletons'
+
+// heavy, rarely-needed surfaces load on demand
+const CardModal = lazy(() => import('./components/CardModal'))
+const Palette = lazy(() => import('./components/Palette'))
+const Insights = lazy(() => import('./components/Insights'))
+const Shortcuts = lazy(() => import('./components/Shortcuts'))
+
+const buzz = (p: number | number[]) => { try { navigator.vibrate?.(p) } catch { /* unsupported */ } }
+import { Avatar, CountUp } from './ui'
+
+interface Toast { id: number; msg: string; undo?: boolean; icon?: 'party' }
+
+const isTyping = () => {
+  const el = document.activeElement as HTMLElement | null
+  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
+}
+
+export default function App() {
+  const { board, dispatch, canUndo, canRedo, saveFailed } = useBoard()
+  const boardRef = useRef(board)
+  useLayoutEffect(() => { boardRef.current = board })
+
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    try { const t = localStorage.getItem('flowboard.theme'); if (t === 'light' || t === 'dark') return t } catch { /* storage blocked */ }
+    return matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+  })
+  useEffect(() => { document.documentElement.dataset.theme = theme; try { localStorage.setItem('flowboard.theme', theme) } catch { /* ignore */ } }, [theme])
+
+  const [q, setQ] = useState('')
+  const [prios, setPrios] = useState<Priority[]>([])
+  const [who, setWho] = useState<string | null>(null)
+  const [label, setLabel] = useState<string | null>(null)
+  const [showFilters, setShowFilters] = useState(false)
+  const filtering = !!q.trim() || prios.length > 0 || !!who || !!label
+  const matches = useCallback((c: Card) => {
+    const s = q.trim().toLowerCase()
+    if (s && !(c.title + ' ' + c.description + ' ' + c.labels.join(' ')).toLowerCase().includes(s)) return false
+    if (prios.length && !prios.includes(c.priority)) return false
+    if (who && !c.assignees.includes(who)) return false
+    if (label && !c.labels.includes(label)) return false
+    return true
+  }, [q, prios, who, label])
+
+  const [openId, setOpenId] = useState<string | null>(null)
+  const lastFocus = useRef<HTMLElement | null>(null)
+  const [palette, setPalette] = useState(false)
+  const [insights, setInsights] = useState(false)
+  const [help, setHelp] = useState(false)
+  const [live, setLive] = useState('')
+  const [composer, setComposer] = useState<string | null>(null)
+  const [toasts, setToasts] = useState<Toast[]>([])
+  const searchRef = useRef<HTMLInputElement>(null)
+  const [addingCol, setAddingCol] = useState(false)
+
+  const toast = useCallback((msg: string, opts: Partial<Toast> = {}) => {
+    const id = Date.now() + Math.random()
+    setToasts((t) => [...t.slice(-2), { id, msg, ...opts }])
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 5200)
+  }, [])
+
+  const deleteCard = useCallback((id: string) => {
+    const c = boardRef.current.cards[id]
+    dispatch({ t: 'deleteCard', id })
+    if (c) toast(`Deleted “${c.title.slice(0, 40)}”`, { undo: true })
+  }, [dispatch, toast])
+  const deleteColumn = useCallback((id: string) => {
+    const c = boardRef.current.columns.find((x) => x.id === id)
+    dispatch({ t: 'deleteColumn', id })
+    if (c) toast(`Deleted column “${c.title}”`, { undo: true })
+  }, [dispatch, toast])
+  const open = useCallback((id: string) => { lastFocus.current = document.activeElement as HTMLElement; setOpenId(id) }, [])
+
+  // ---------- drag & drop ----------
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    // press-and-hold on touch screens so swiping still scrolls the board
+    useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  )
+  const [active, setActive] = useState<{ id: UniqueIdentifier; type: 'card' | 'column' } | null>(null)
+  const snapshot = useRef<Board | null>(null)
+
+  const findCol = (id: UniqueIdentifier) => boardRef.current.columns.find((c) => c.id === id || c.cardIds.includes(id as string))
+
+  const collision: CollisionDetection = useCallback((args) => {
+    const b = boardRef.current
+    if (args.active.data.current?.type === 'column') {
+      return closestCenter({ ...args, droppableContainers: args.droppableContainers.filter((c) => b.columns.some((x) => x.id === c.id)) })
+    }
+    const pointer = pointerWithin(args)
+    const hits = pointer.length ? pointer : rectIntersection(args)
+    let overId = getFirstCollision(hits, 'id')
+    if (overId == null) return []
+    const col = b.columns.find((c) => c.id === overId)
+    if (col && col.cardIds.length) {
+      const inner = closestCenter({ ...args, droppableContainers: args.droppableContainers.filter((c) => c.id !== overId && col.cardIds.includes(c.id as string)) })
+      overId = inner[0]?.id ?? overId
+    }
+    return [{ id: overId }]
+  }, [])
+
+  const onDragStart = (e: DragStartEvent) => {
+    snapshot.current = boardRef.current
+    setActive({ id: e.active.id, type: e.active.data.current?.type })
+    document.body.classList.add('dragging')
+    buzz(12)
+  }
+  const onDragOver = (e: DragOverEvent) => {
+    if (e.active.data.current?.type !== 'card' || !e.over) return
+    const from = findCol(e.active.id); const to = findCol(e.over.id)
+    if (!from || !to || from.id === to.id) return
+    let index = to.cardIds.length
+    if (e.over.data.current?.type === 'card') {
+      const overIdx = to.cardIds.indexOf(e.over.id as string)
+      const t = e.active.rect.current.translated
+      const below = !!t && t.top > e.over.rect.top + e.over.rect.height / 2
+      index = overIdx + (below ? 1 : 0)
+    }
+    dispatch({ t: 'moveCard', id: e.active.id as string, to: to.id, index, live: true })
+  }
+  const onDragEnd = (e: DragEndEvent) => {
+    document.body.classList.remove('dragging')
+    buzz(8)
+    const snap = snapshot.current
+    setActive(null)
+    if (!snap) return
+    if (e.active.data.current?.type === 'column') {
+      if (e.over && e.over.id !== e.active.id) {
+        const cols = boardRef.current.columns
+        dispatch({ t: 'moveColumn', from: cols.findIndex((c) => c.id === e.active.id), to: cols.findIndex((c) => c.id === e.over!.id) })
+      }
+      return
+    }
+    const id = e.active.id as string
+    const col = findCol(id)
+    if (e.over && col) {
+      const overCol = findCol(e.over.id)
+      if (overCol && overCol.id === col.id && e.over.id !== col.id) {
+        const oldI = col.cardIds.indexOf(id); const newI = col.cardIds.indexOf(e.over.id as string)
+        if (oldI !== newI) dispatch({ t: 'moveCard', id, to: col.id, index: newI, live: true })
+      }
+    }
+    // figure out whether anything actually changed, then record one undo step
+    setTimeout(() => {
+      const now = boardRef.current
+      const sig = (b: Board) => JSON.stringify(b.columns.map((c) => c.cardIds))
+      if (sig(now) === sig(snap)) return
+      dispatch({ t: 'commit', snapshot: snap })
+      const dest = now.columns.find((c) => c.cardIds.includes(id))
+      const from = snap.columns.find((c) => c.cardIds.includes(id))
+      if (dest?.isDone && !from?.isDone) {
+        const r = e.active.rect.current.translated
+        import('canvas-confetti').then(({ default: confetti }) => confetti({
+          particleCount: 40, spread: 60, startVelocity: 28, ticks: 90, scalar: 0.8, disableForReducedMotion: true,
+          origin: r ? { x: (r.left + r.width / 2) / innerWidth, y: (r.top + r.height / 2) / innerHeight } : undefined,
+          colors: ['#2fb67c', '#e0a030', '#6b8afd', '#f1f1f1'],
+        }))
+        toast(`Moved to ${dest.title}`)
+      }
+    }, 60)
+  }
+  const onDragCancel = () => {
+    document.body.classList.remove('dragging')
+    if (snapshot.current) dispatch({ t: 'restore', board: snapshot.current })
+    setActive(null)
+  }
+
+  // ---------- keyboard navigation on cards ----------
+  const focusCard = (id: string) => requestAnimationFrame(() => requestAnimationFrame(() =>
+    document.querySelector<HTMLElement>(`[data-card-id="${id}"]`)?.focus({ preventScroll: false })))
+
+  const onBoardKey = (e: React.KeyboardEvent) => {
+    const el = e.target as HTMLElement
+    if (!el.classList?.contains('sortable-card') || document.body.classList.contains('dragging')) return
+    const id = el.dataset.cardId!
+    const cols = boardRef.current.columns
+    const ci = cols.findIndex((c) => c.cardIds.includes(id))
+    if (ci < 0) return
+    const row = cols[ci].cardIds.indexOf(id)
+    const dx = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    const dy = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
+
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault()
+      const next = cols[ci].cardIds[row + 1] ?? cols[ci].cardIds[row - 1]
+      deleteCard(id); if (next) focusCard(next)
+      return
+    }
+    if (!dx && !dy) return
+    e.preventDefault()
+
+    if (e.altKey) { // move the card without entering drag mode
+      let to = cols[ci], index = row
+      if (dx) {
+        const t = cols[ci + dx]; if (!t) return
+        to = t; index = Math.min(row, t.cardIds.length)
+      } else {
+        index = row + dy
+        if (index < 0 || index >= to.cardIds.length) return
+      }
+      dispatch({ t: 'moveCard', id, to: to.id, index })
+      setLive(`Moved to ${to.title}, position ${index + 1} of ${to.cardIds.length + (dx ? 1 : 0)}`)
+      buzz(8); focusCard(id)
+      return
+    }
+    if (dy) {
+      const target = cols[ci].cardIds[row + dy]
+      if (target) focusCard(target)
+    } else {
+      for (let k = ci + dx; k >= 0 && k < cols.length; k += dx) {
+        const ids = cols[k].cardIds
+        if (ids.length) { focusCard(ids[Math.min(row, ids.length - 1)]); return }
+      }
+    }
+  }
+
+  // ---------- keyboard ----------
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey
+      if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette((p) => !p); return }
+      if (mod && e.key.toLowerCase() === 'z' && !isTyping()) { e.preventDefault(); dispatch({ t: e.shiftKey ? 'redo' : 'undo' }); return }
+      if (mod && e.key.toLowerCase() === 'y' && !isTyping()) { e.preventDefault(); dispatch({ t: 'redo' }); return }
+      if (isTyping() || mod || e.altKey) return
+      if (e.key === '?') { e.preventDefault(); setHelp((v) => !v); return }
+      if (e.key === '/') { e.preventDefault(); searchRef.current?.focus() }
+      if (e.key.toLowerCase() === 'n' && boardRef.current.columns[0]) { e.preventDefault(); setComposer(boardRef.current.columns[0].id) }
+      if (e.key.toLowerCase() === 'i') setInsights((v) => !v)
+    }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [dispatch])
+
+  // ---------- derived ----------
+  const total = Object.keys(board.cards).length
+  const doneCount = board.columns.filter((c) => c.isDone).reduce((n, c) => n + c.cardIds.length, 0)
+  const pct = total ? (doneCount / total) * 100 : 0
+
+  const exportJson = () => {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(board, null, 2)], { type: 'application/json' }))
+    a.download = 'flowboard.json'; a.click(); URL.revokeObjectURL(a.href)
+  }
+  const importJson = () => {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = 'application/json'
+    i.onchange = async () => {
+      try {
+        const file = i.files![0]
+        if (file.size > 5_000_000) throw new Error('too large')
+        const b = sanitizeBoard(JSON.parse(await file.text()))
+        if (!b) throw new Error('invalid')
+        dispatch({ t: 'replace', board: b }); toast('Board imported', { undo: true })
+      } catch { toast('That file is not a valid board') }
+    }
+    i.click()
+  }
+
+  const cmds: Cmd[] = useMemo(() => {
+    const ic = (n: React.ReactNode) => n
+    const base: Cmd[] = [
+      { id: 'new', group: 'Actions', label: 'New card', hint: 'N', icon: ic(<Plus size={15} />), run: () => setComposer(board.columns[0]?.id ?? null) },
+      { id: 'col', group: 'Actions', label: 'New column', icon: ic(<Columns3 size={15} />), run: () => setAddingCol(true) },
+      { id: 'help', group: 'Actions', label: 'Keyboard shortcuts', hint: '?', icon: ic(<Keyboard size={15} />), run: () => setHelp(true) },
+      { id: 'ins', group: 'Actions', label: 'Toggle insights', hint: 'I', icon: ic(<BarChart3 size={15} />), run: () => setInsights((v) => !v) },
+      { id: 'theme', group: 'Actions', label: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme', icon: ic(theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />), run: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')) },
+      { id: 'undo', group: 'Actions', label: 'Undo', hint: 'Ctrl Z', icon: ic(<Undo2 size={15} />), run: () => dispatch({ t: 'undo' }) },
+      { id: 'clear', group: 'Actions', label: 'Archive all Done cards', icon: ic(<Trash2 size={15} />), run: () => { dispatch({ t: 'clearDone' }); toast('Done column cleared', { undo: true }) } },
+      { id: 'exp', group: 'Board', label: 'Export board as JSON', icon: ic(<Download size={15} />), run: exportJson },
+      { id: 'imp', group: 'Board', label: 'Import board from JSON', icon: ic(<Upload size={15} />), run: importJson },
+      { id: 'reset', group: 'Board', label: 'Reset to demo board', icon: ic(<RotateCcw size={15} />), run: () => { dispatch({ t: 'replace', board: seedBoard() }); toast('Demo board restored', { undo: true }) } },
+      ...PRIORITIES.map((p) => ({ id: 'f-' + p.id, group: 'Filter', label: `Filter: ${p.label} priority`, icon: ic(<Filter size={15} />), run: () => { setPrios([p.id]); setShowFilters(true) } })),
+      { id: 'f-clear', group: 'Filter', label: 'Clear all filters', icon: ic(<X size={15} />), run: () => { setQ(''); setPrios([]); setWho(null); setLabel(null) } },
+    ]
+    const cards: Cmd[] = Object.values(board.cards).map((c) => ({
+      id: 'c-' + c.id, group: 'Cards', label: c.title, hint: board.columns.find((col) => col.cardIds.includes(c.id))?.title,
+      icon: ic(<Sparkles size={15} />), run: () => setOpenId(c.id),
+    }))
+    return [...base, ...cards]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [board, theme])
+
+  const activeCard = active?.type === 'card' ? board.cards[active.id as string] : null
+  const activeDone = activeCard ? !!board.columns.find((c) => c.cardIds.includes(activeCard.id))?.isDone : false
+  const togglePrio = (p: Priority) => setPrios((x) => (x.includes(p) ? x.filter((y) => y !== p) : [...x, p]))
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <a className="skip" href="#board">Skip to board</a>
+      <div className="app">
+        {saveFailed && (
+          <div className="banner" role="alert">
+            Changes aren’t being saved — browser storage is full or blocked.
+            <button onClick={exportJson}>Export board</button>
+          </div>
+        )}
+        <motion.header className="topbar" initial={{ y: -30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 200, damping: 22 }}>
+          <div className="brand">
+            <div className="logo"><LayoutGrid size={18} strokeWidth={2.2} /></div>
+            <div>
+              <input className="board-title" value={board.title} onChange={(e) => dispatch({ t: 'rename', title: e.target.value })} aria-label="Board title" spellCheck={false} />
+              <div className="progress-line">
+                <div className="bar"><motion.i animate={{ width: `${pct}%` }} transition={{ type: 'spring', stiffness: 90, damping: 18 }} /></div>
+                <span><CountUp value={doneCount} /> of {total} done</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="search">
+            <Search size={15} />
+            <input ref={searchRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search cards" onKeyDown={(e) => { if (e.key === 'Escape') { setQ(''); e.currentTarget.blur() } }} />
+            {q ? <button className="icon-btn sm" onClick={() => setQ('')} aria-label="Clear search"><X size={13} /></button> : <kbd>/</kbd>}
+          </div>
+
+          <div className="actions">
+            <button className={`btn ${showFilters || filtering ? 'active' : ''}`} onClick={() => setShowFilters((v) => !v)}>
+              <Filter size={15} /><span className="lbl">Filter</span>{filtering && <span className="dot" />}
+            </button>
+            <div className="team">{TEAM.map((m) => (
+              <button key={m.id} className={who === m.id ? 'on' : ''} onClick={() => setWho(who === m.id ? null : m.id)} title={`Filter by ${m.name}`}><Avatar id={m.id} size={28} /></button>
+            ))}</div>
+            <span className="vr" />
+            <button className="icon-btn" disabled={!canUndo} onClick={() => dispatch({ t: 'undo' })} aria-label="Undo" title="Undo (Ctrl+Z)"><Undo2 size={17} /></button>
+            <button className="icon-btn" disabled={!canRedo} onClick={() => dispatch({ t: 'redo' })} aria-label="Redo" title="Redo" data-hide-sm><Redo2 size={17} /></button>
+            <button className={`icon-btn ${insights ? 'active' : ''}`} onClick={() => setInsights((v) => !v)} aria-label="Insights" title="Insights (I)"><BarChart3 size={17} /></button>
+            <button className="icon-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label="Toggle theme" title="Toggle theme">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span key={theme} initial={{ rotate: -90, scale: 0, opacity: 0 }} animate={{ rotate: 0, scale: 1, opacity: 1 }} exit={{ rotate: 90, scale: 0, opacity: 0 }} transition={{ duration: 0.2 }} style={{ display: 'grid' }}>
+                  {theme === 'dark' ? <Moon size={17} /> : <Sun size={17} />}
+                </motion.span>
+              </AnimatePresence>
+            </button>
+            <button className="btn kbd-btn" onClick={() => setPalette(true)}><Command size={14} /><span>K</span></button>
+          </div>
+        </motion.header>
+
+        <AnimatePresence initial={false}>
+          {showFilters && (
+            <motion.div className="filters" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ type: 'spring', stiffness: 300, damping: 32 }}>
+              <div className="filters-in">
+                <span className="fl">Priority</span>
+                {PRIORITIES.map((p) => (
+                  <button key={p.id} className={`fchip ${prios.includes(p.id) ? 'on' : ''}`} style={{ '--c': p.color } as React.CSSProperties} onClick={() => togglePrio(p.id)}><i />{p.label}</button>
+                ))}
+                <span className="vr" />
+                <span className="fl">Label</span>
+                {Object.entries(LABELS).map(([l, c]) => (
+                  <button key={l} className={`fchip ${label === l ? 'on' : ''}`} style={{ '--c': c } as React.CSSProperties} onClick={() => setLabel(label === l ? null : l)}><i />{l}</button>
+                ))}
+                {filtering && <button className="btn ghost sm" onClick={() => { setQ(''); setPrios([]); setWho(null); setLabel(null) }}><X size={13} />Clear</button>}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <DndContext
+          sensors={sensors} collisionDetection={collision}
+          measuring={{ droppable: { strategy: MeasuringStrategy.WhileDragging } }}
+          autoScroll={{ acceleration: 14, interval: 8, threshold: { x: 0.14, y: 0.18 } }}
+          onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={onDragCancel}
+        >
+          <main id="board" aria-label="Board columns" onKeyDown={onBoardKey} className={`board ${insights ? 'with-insights' : ''}`}>
+            <LayoutGroup>
+              <SortableContext items={board.columns.map((c) => c.id)} strategy={horizontalListSortingStrategy}>
+                {board.columns.map((col, i) => (
+                  <ColumnView
+                    key={col.id} column={col} index={i} cards={board.cards} filtering={filtering}
+                    matches={matches} dispatch={dispatch} onOpen={open}
+                    onDeleteCard={deleteCard} onDeleteColumn={deleteColumn}
+                    composing={composer === col.id} setComposing={(o) => setComposer(o ? col.id : null)}
+                  />
+                ))}
+              </SortableContext>
+              <motion.div layout className="add-col-wrap" transition={{ type: 'spring', stiffness: 300, damping: 30 }}>
+                {addingCol ? (
+                  <form className="add-col open" onSubmit={(e) => {
+                    e.preventDefault()
+                    const v = (new FormData(e.currentTarget).get('t') as string).trim()
+                    if (v) dispatch({ t: 'addColumn', title: v }); setAddingCol(false)
+                  }}>
+                    <input name="t" autoFocus placeholder="Column name" onKeyDown={(e) => e.key === 'Escape' && setAddingCol(false)} onBlur={(e) => { if (!e.target.value.trim()) setAddingCol(false) }} />
+                    <button className="btn primary sm" type="submit">Add</button>
+                  </form>
+                ) : (
+                  <button className="add-col" title="Add column" onClick={() => setAddingCol(true)}><Plus size={18} aria-label="Add column" /></button>
+                )}
+              </motion.div>
+            </LayoutGroup>
+          </main>
+          <DragOverlay dropAnimation={{ duration: 380, easing: 'cubic-bezier(.2,1.1,.3,1)' }} zIndex={80}>
+            {activeCard && (
+              <motion.div initial={{ scale: 1, rotate: 0 }} animate={{ scale: 1.03, rotate: 2 }} transition={{ type: 'spring', stiffness: 400, damping: 20 }}>
+                <CardView card={activeCard} done={activeDone} overlay />
+              </motion.div>
+            )}
+          </DragOverlay>
+        </DndContext>
+      </div>
+
+      <Suspense fallback={<PanelSkeleton />}>
+      <AnimatePresence>{insights && <Insights board={board} onClose={() => setInsights(false)} />}</AnimatePresence>
+      </Suspense>
+      <Suspense fallback={<ModalSkeleton />}>
+      <AnimatePresence>
+        {openId && board.cards[openId] && (
+          <CardModal key={openId} board={board} id={openId} dispatch={dispatch} onClose={() => { setOpenId(null); setTimeout(() => lastFocus.current?.focus?.(), 0) }} onDelete={deleteCard} />
+        )}
+      </AnimatePresence>
+      </Suspense>
+      <Suspense fallback={null}>
+      <AnimatePresence>{palette && <Palette cmds={cmds} onClose={() => setPalette(false)} />}</AnimatePresence>
+      <AnimatePresence>{help && <Shortcuts onClose={() => setHelp(false)} />}</AnimatePresence>
+      </Suspense>
+      <div className="sr-only" role="status" aria-live="assertive">{live}</div>
+
+      <div className="toasts" role="status" aria-live="polite">
+        <AnimatePresence>
+          {toasts.map((t) => (
+            <motion.div key={t.id} layout className="toast" initial={{ opacity: 0, y: 30, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.9, y: 10 }} transition={{ type: 'spring', stiffness: 400, damping: 28 }}>
+              {t.icon === 'party' && <PartyPopper size={16} className="tp" />}
+              <span>{t.msg}</span>
+              {t.undo && <button onClick={() => { dispatch({ t: 'undo' }); setToasts((x) => x.filter((y) => y.id !== t.id)) }}>Undo</button>}
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+    </MotionConfig>
+  )
+}
