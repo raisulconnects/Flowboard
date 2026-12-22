@@ -5,7 +5,8 @@ import { STORAGE_KEY, loadBoard, sanitizeBoard } from './storage'
 import { saveEdit, writeMeta } from './sync'
 import { useSync } from './useSync'
 
-export interface State { board: Board; past: Board[]; future: Board[] }
+/** `turn` is the AI message whose changes are the latest history step; any other change clears it. */
+export interface State { board: Board; past: Board[]; future: Board[]; turn?: string }
 
 export type Action =
   | { t: 'addCard'; col: string; title: string; patch?: Partial<Card> }
@@ -19,7 +20,7 @@ export type Action =
   | { t: 'sortColumn'; id: string }
   | { t: 'clearDone' }
   | { t: 'rename'; title: string }
-  | { t: 'batch'; actions: Action[] } // everything from one AI message: a single undo step
+  | { t: 'batch'; actions: Action[]; turn?: string } // batches from the same AI message share one undo step
   | { t: 'commit'; snapshot: Board } // push a pre-drag snapshot onto history
   | { t: 'replace'; board: Board }
   | { t: 'restore'; board: Board }
@@ -110,14 +111,15 @@ export function reducer(s: State, a: Action): State {
     if (!s.future.length) return s
     return { board: s.future[0], past: [...s.past, s.board], future: s.future.slice(1) }
   }
-  if (a.t === 'restore') return { ...s, board: a.board }
+  if (a.t === 'restore') return { ...s, board: a.board, turn: undefined }
   if (a.t === 'load') return { board: a.board, past: [], future: [] }
   if (a.t === 'replace') return { board: a.board, past: [...s.past, s.board].slice(-50), future: [] }
-  if (a.t === 'commit') return { ...s, past: [...s.past, a.snapshot].slice(-50), future: [] }
+  if (a.t === 'commit') return { ...s, turn: undefined, past: [...s.past, a.snapshot].slice(-50), future: [] }
   const board = apply(s.board, a)
   if (board === s.board) return s
   // live drag-over moves and title typing don't create history entries
-  if ((a.t === 'moveCard' && a.live) || a.t === 'rename') return { ...s, board }
+  if ((a.t === 'moveCard' && a.live) || a.t === 'rename') return { ...s, board, turn: undefined }
+  if (a.t === 'batch') return { board, past: a.turn && a.turn === s.turn ? s.past : [...s.past, s.board].slice(-50), future: [], turn: a.turn }
   return { board, past: [...s.past, s.board].slice(-50), future: [] }
 }
 
