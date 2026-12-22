@@ -278,6 +278,18 @@ export default function App() {
 
   // ---------- derived ----------
   const matched = filtering ? board.columns.flatMap((c) => c.cardIds).filter((id) => matches(board.cards[id])) : []
+  const lastMatch = useRef<string | null>(null)
+  const nextMatch = () => { // non-matching cards stay in place, so bring the next match into view
+    if (!matched.length) return
+    const id = matched[(matched.indexOf(lastMatch.current ?? '') + 1) % matched.length]
+    lastMatch.current = id
+    const el = document.querySelector<HTMLElement>(`[data-card-id="${id}"]`)
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+    el?.scrollIntoView({ block: 'center', inline: 'center', behavior: calm ? 'auto' : 'smooth' })
+    const ring = getComputedStyle(document.documentElement).getPropertyValue('--accent')
+    el?.querySelector('.card')?.animate([{ boxShadow: `0 0 0 3px ${ring}` }, { boxShadow: `0 0 0 3px ${ring}`, offset: 0.8 }, { boxShadow: '0 0 0 3px transparent' }], 1800)
+    setLive(`${board.cards[id].title}, match ${matched.indexOf(id) + 1} of ${matched.length}`)
+  }
   const clearFilters = () => { setQ(''); setPrios([]); setWho(null); setLabel(null) }
   const total = Object.keys(board.cards).length
   const doneCount = board.columns.filter((c) => c.isDone).reduce((n, c) => n + c.cardIds.length, 0)
@@ -355,7 +367,7 @@ export default function App() {
 
           <div className="search">
             <Search size={15} />
-            <input ref={searchRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search cards" onKeyDown={(e) => { if (e.key === 'Escape') { setQ(''); e.currentTarget.blur() } }} />
+            <input ref={searchRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search cards" onKeyDown={(e) => { if (e.key === 'Enter') nextMatch(); if (e.key === 'Escape') { setQ(''); e.currentTarget.blur() } }} />
             {q ? <button className="icon-btn sm" onClick={() => setQ('')} aria-label="Clear search"><X size={13} /></button> : <kbd>/</kbd>}
           </div>
 
@@ -409,6 +421,7 @@ export default function App() {
 
         <div className={filtering ? 'match-bar' : 'sr-only'}>
           <span role="status">{!filtering ? '' : matched.length ? `${matched.length} of ${total} cards match` : 'No cards match your search or filters'}</span>
+          {matched.length > 0 && <button onClick={nextMatch}>{matched.length > 1 ? 'Next match' : 'Show match'}</button>}
           {filtering && <button onClick={clearFilters}>{matched.length ? 'Clear' : 'Clear search and filters'}</button>}
         </div>
 

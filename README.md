@@ -36,7 +36,7 @@ npm run dev          # http://localhost:5173
 - Due dates show as overdue, soon or done. Quick-add with `Enter`; detailed editing in the card dialog.
 
 **Finding things**
-- Search, plus filters by priority, label and person. Non-matching cards are dimmed so the layout never jumps.
+- Search, plus filters by priority, label and person. Non-matching cards are dimmed so the layout never jumps; press `Enter` in the search box (or **Next match**) to scroll through the matches.
 - Command palette (`Ctrl/⌘ K`) runs actions, applies filters and jumps to any card.
 
 **Insights**
