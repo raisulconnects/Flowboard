@@ -210,6 +210,21 @@ export default function App() {
     setActive(null)
   }
 
+  // fade the board edge while there are more columns to scroll to
+  const mainRef = useRef<HTMLElement>(null)
+  const markOverflow = useCallback(() => {
+    const el = mainRef.current
+    if (!el) return
+    el.classList.toggle('more-left', el.scrollLeft > 8)
+    el.classList.toggle('more-right', el.scrollWidth - el.clientWidth - el.scrollLeft > 8)
+  }, [])
+  useLayoutEffect(markOverflow)
+  useEffect(() => {
+    const ro = new ResizeObserver(markOverflow)
+    ro.observe(mainRef.current!)
+    return () => ro.disconnect()
+  }, [markOverflow])
+
   // ---------- keyboard navigation on cards ----------
   const focusCard = (id: string) => requestAnimationFrame(() => requestAnimationFrame(() =>
     document.querySelector<HTMLElement>(`[data-card-id="${id}"]`)?.focus({ preventScroll: false })))
@@ -434,7 +449,7 @@ export default function App() {
           autoScroll={{ acceleration: 14, interval: 8, threshold: { x: 0.14, y: 0.18 } }}
           onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={onDragCancel}
         >
-          <main id="board" aria-label="Board columns" onKeyDown={onBoardKey} className={`board ${insights ? 'with-insights' : ''}`}>
+          <main ref={mainRef} onScroll={markOverflow} id="board" aria-label="Board columns" onKeyDown={onBoardKey} className={`board ${insights ? 'with-insights' : ''}`}>
             <LayoutGroup>
               <SortableContext items={board.columns.map((c) => c.id)} strategy={horizontalListSortingStrategy}>
                 {board.columns.map((col, i) => (
