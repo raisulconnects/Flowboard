@@ -33,6 +33,16 @@ export const ColumnView = memo(function ColumnView(p: Props) {
   const [renaming, setRenaming] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   useClickOutside(menuRef, () => setMenu(false), menu)
+  useEffect(() => {
+    if (!menu) return
+    // capture phase, so Escape closes only the menu and not a panel behind it
+    const h = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation(); setMenu(false); menuRef.current?.querySelector('button')?.focus()
+    }
+    window.addEventListener('keydown', h, true)
+    return () => window.removeEventListener('keydown', h, true)
+  }, [menu])
 
   const over = column.wip !== undefined && cards.length > column.wip
   const full = column.wip !== undefined && cards.length === column.wip

@@ -273,6 +273,7 @@ export default function App() {
       if (e.key === '/') { e.preventDefault(); searchRef.current?.focus() }
       if (e.key.toLowerCase() === 'n' && boardRef.current.columns[0]) { e.preventDefault(); setComposer(boardRef.current.columns[0].id) }
       if (e.key.toLowerCase() === 'i') setInsights((v) => !v)
+      if (e.key === 'Escape' && !e.defaultPrevented) setInsights(false)
     }
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
