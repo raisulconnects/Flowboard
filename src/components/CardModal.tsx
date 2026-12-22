@@ -91,7 +91,7 @@ export default function CardModal({ board, id, dispatch, onClose, onDelete }: Pr
             <h4 id="f-prio"><Flag size={14} />Priority</h4>
             <div className="seg" role="group" aria-labelledby="f-prio">
               {PRIORITIES.map((p) => (
-                <button key={p.id} className={card.priority === p.id ? 'on' : ''} style={{ '--c': p.color } as CSSProperties} onClick={() => up({ priority: p.id })}>
+                <button key={p.id} aria-pressed={card.priority === p.id} className={card.priority === p.id ? 'on' : ''} style={{ '--c': p.color } as CSSProperties} onClick={() => up({ priority: p.id })}>
                   {card.priority === p.id && <motion.span layoutId="prio-pill" className="pill" transition={{ type: 'spring', stiffness: 500, damping: 34 }} />}
                   <span>{p.label}</span>
                 </button>
@@ -101,14 +101,14 @@ export default function CardModal({ board, id, dispatch, onClose, onDelete }: Pr
             <h4 id="f-labels"><Tag size={14} />Labels</h4>
             <div className="chips" role="group" aria-labelledby="f-labels">
               {Object.entries(LABELS).map(([l, c]) => (
-                <button key={l} className={`chip pick ${card.labels.includes(l) ? 'on' : ''}`} style={{ '--c': c } as CSSProperties} onClick={() => up({ labels: toggle(card.labels, l) })}>{l}</button>
+                <button key={l} aria-pressed={card.labels.includes(l)} className={`chip pick ${card.labels.includes(l) ? 'on' : ''}`} style={{ '--c': c } as CSSProperties} onClick={() => up({ labels: toggle(card.labels, l) })}>{l}</button>
               ))}
             </div>
 
             <h4 id="f-people"><Users size={14} />Assignees</h4>
             <div className="people" role="group" aria-labelledby="f-people">
               {TEAM.map((m) => (
-                <button key={m.id} className={card.assignees.includes(m.id) ? 'on' : ''} title={m.name} onClick={() => up({ assignees: toggle(card.assignees, m.id) })}>
+                <button key={m.id} aria-pressed={card.assignees.includes(m.id)} aria-label={m.name} className={card.assignees.includes(m.id) ? 'on' : ''} title={m.name} onClick={() => up({ assignees: toggle(card.assignees, m.id) })}>
                   <Avatar id={m.id} size={28} />
                 </button>
               ))}

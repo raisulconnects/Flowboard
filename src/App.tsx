@@ -400,16 +400,16 @@ export default function App() {
           </div>
 
           <div className="actions">
-            <button className={`btn ${showFilters || filtering ? 'active' : ''}`} onClick={() => setShowFilters((v) => !v)}>
+            <button className={`btn ${showFilters || filtering ? 'active' : ''}`} onClick={() => setShowFilters((v) => !v)} aria-label={filtering ? 'Filter (active)' : 'Filter'} aria-expanded={showFilters}>
               <Filter size={15} /><span className="lbl">Filter</span>{filtering && <span className="dot" />}
             </button>
             <div className="team">{TEAM.map((m) => (
-              <button key={m.id} className={who === m.id ? 'on' : ''} onClick={() => setWho(who === m.id ? null : m.id)} title={`Filter by ${m.name}`}><Avatar id={m.id} size={28} /></button>
+              <button key={m.id} aria-pressed={who === m.id} aria-label={`Filter by ${m.name}`} className={who === m.id ? 'on' : ''} onClick={() => setWho(who === m.id ? null : m.id)} title={`Filter by ${m.name}`}><Avatar id={m.id} size={28} /></button>
             ))}</div>
             <span className="vr" />
             <button className="icon-btn" disabled={!canUndo} onClick={() => dispatch({ t: 'undo' })} aria-label="Undo" title={`Undo (${MOD}+Z)`}><Undo2 size={17} /></button>
             <button className="icon-btn" disabled={!canRedo} onClick={() => dispatch({ t: 'redo' })} aria-label="Redo" title="Redo" data-hide-sm><Redo2 size={17} /></button>
-            <button className={`icon-btn ${insights ? 'active' : ''}`} onClick={() => setInsights((v) => !v)} aria-label="Insights" title="Insights (I)"><BarChart3 size={17} /></button>
+            <button className={`icon-btn ${insights ? 'active' : ''}`} onClick={() => setInsights((v) => !v)} aria-label="Insights" aria-expanded={insights} title="Insights (I)"><BarChart3 size={17} /></button>
             <button className="icon-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label="Toggle theme" title="Toggle theme" data-hide-sm>
               <AnimatePresence mode="wait" initial={false}>
                 <motion.span key={theme} initial={{ rotate: -90, scale: 0, opacity: 0 }} animate={{ rotate: 0, scale: 1, opacity: 1 }} exit={{ rotate: 90, scale: 0, opacity: 0 }} transition={{ duration: 0.2 }} style={{ display: 'grid' }}>
@@ -428,17 +428,17 @@ export default function App() {
               <div className="filters-in">
                 <span className="fl">Priority</span>
                 {PRIORITIES.map((p) => (
-                  <button key={p.id} className={`fchip ${prios.includes(p.id) ? 'on' : ''}`} style={{ '--c': p.color } as React.CSSProperties} onClick={() => togglePrio(p.id)}><i />{p.label}</button>
+                  <button key={p.id} aria-pressed={prios.includes(p.id)} className={`fchip ${prios.includes(p.id) ? 'on' : ''}`} style={{ '--c': p.color } as React.CSSProperties} onClick={() => togglePrio(p.id)}><i />{p.label}</button>
                 ))}
                 <span className="vr" />
                 <span className="fl">Label</span>
                 {Object.entries(LABELS).map(([l, c]) => (
-                  <button key={l} className={`fchip ${label === l ? 'on' : ''}`} style={{ '--c': c } as React.CSSProperties} onClick={() => setLabel(label === l ? null : l)}><i />{l}</button>
+                  <button key={l} aria-pressed={label === l} className={`fchip ${label === l ? 'on' : ''}`} style={{ '--c': c } as React.CSSProperties} onClick={() => setLabel(label === l ? null : l)}><i />{l}</button>
                 ))}
                 <span className="people-filter">
                   <span className="fl">Person</span>
                   {TEAM.map((m) => (
-                    <button key={m.id} className={`fchip ${who === m.id ? 'on' : ''}`} style={{ '--c': m.from } as React.CSSProperties} onClick={() => setWho(who === m.id ? null : m.id)}><i />{m.name}</button>
+                    <button key={m.id} aria-pressed={who === m.id} className={`fchip ${who === m.id ? 'on' : ''}`} style={{ '--c': m.from } as React.CSSProperties} onClick={() => setWho(who === m.id ? null : m.id)}><i />{m.name}</button>
                   ))}
                 </span>
                 {filtering && <button className="btn ghost sm" onClick={clearFilters}><X size={13} />Clear</button>}

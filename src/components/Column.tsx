@@ -81,7 +81,7 @@ export const ColumnView = memo(function ColumnView(p: Props) {
         >{p.filtering && <span className="hits">{cards.filter(p.matches).length} of </span>}{cards.length}{column.wip !== undefined && <small>/{column.wip}</small>}</span>
         <span className="grow" />
         <div ref={menuRef} className="menu-wrap" onPointerDown={(e) => e.stopPropagation()}>
-          <button className="icon-btn sm" aria-label="Column menu" onClick={() => { setConfirming(false); setMenu((m) => !m) }}><MoreHorizontal size={16} /></button>
+          <button className="icon-btn sm" aria-label="Column menu" aria-expanded={menu} onClick={() => { setConfirming(false); setMenu((m) => !m) }}><MoreHorizontal size={16} /></button>
           <AnimatePresence>
             {menu && (
               <motion.div
@@ -102,7 +102,7 @@ export const ColumnView = memo(function ColumnView(p: Props) {
                 </label>
                 <div className="swatches">
                   {COLUMN_COLORS.map((c) => (
-                    <button key={c} aria-label={`Color ${c}`} className={c === column.color ? 'on' : ''} style={{ background: c }}
+                    <button key={c} aria-label={`Color ${c}`} aria-pressed={c === column.color} className={c === column.color ? 'on' : ''} style={{ background: c }}
                       onClick={() => dispatch({ t: 'updateColumn', id: column.id, patch: { color: c } })} />
                   ))}
                 </div>
