@@ -80,6 +80,7 @@ interface SortableProps {
 export const SortableCard = memo(function SortableCard({ card, columnId, done, dim, onOpen, onDelete }: SortableProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: card.id, data: { type: 'card', columnId },
+    attributes: { role: 'group', roleDescription: 'draggable card' }, // a button may not contain the delete button
     transition: { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' },
   })
   const [fresh] = useState(() => Date.now() - card.createdAt < 1200)

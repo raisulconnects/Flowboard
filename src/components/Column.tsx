@@ -72,7 +72,7 @@ export const ColumnView = memo(function ColumnView(p: Props) {
             onBlur={(e) => { const v = e.target.value.trim(); if (v) dispatch({ t: 'updateColumn', id: column.id, patch: { title: v } }); setRenaming(false) }}
           />
         ) : (
-          <h3 onDoubleClick={() => setRenaming(true)}>{column.title}</h3>
+          <h2 onDoubleClick={() => setRenaming(true)}>{column.title}</h2>
         )}
         {column.isDone && <CheckCircle2 size={14} className="done-flag" />}
         <span

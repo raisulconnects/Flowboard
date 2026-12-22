@@ -380,6 +380,7 @@ export default function App() {
             <button onClick={exportJson}>Export board</button>
           </div>
         )}
+        <h1 className="sr-only">{board.title || 'Untitled board'}</h1>
         <motion.header className="topbar" initial={{ y: -30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 200, damping: 22 }}>
           <div className="brand">
             <div className="logo"><LayoutGrid size={18} strokeWidth={2.2} /></div>

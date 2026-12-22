@@ -117,7 +117,7 @@ kbd { font: 600 10.5px var(--font); padding: 2px 6px; border-radius: 5px; backgr
 .col-head .grip { display: grid; place-items: center; padding: 4px 0; border-radius: 5px; cursor: grab; color: var(--text-3); opacity: 0; transition: .2s; }
 .column:hover .grip, .col-head .grip:focus-visible { opacity: 1; } @media (hover: none) { .col-head .grip { opacity: .7; } }
 .col-dot { width: 9px; height: 9px; border-radius: 3px; background: var(--col); flex: none; }
-.col-head h3 { font: 650 14.5px var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.col-head h2 { font: 650 14.5px var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .col-rename { width: 140px; background: var(--surface-2); border: 1px solid var(--accent); border-radius: 7px; padding: 3px 7px; font: 650 15px var(--display); outline: 0; }
 .done-flag { color: var(--ok); }
 .count { font-size: 12px; font-weight: 650; padding: 2px 8px; border-radius: 99px; background: var(--surface-3); color: var(--text-2); font-variant-numeric: tabular-nums; }
