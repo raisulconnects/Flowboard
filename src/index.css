@@ -231,8 +231,8 @@ select.field option { background: var(--bg2); color: var(--text); }
 .chip.pick:not(.on) { background: transparent; }
 .chip.pick:not(.on):hover { background: color-mix(in srgb, var(--c) 15%, transparent); }
 .chip.pick.on { background: color-mix(in srgb, var(--c) 62%, #000); color: #fff; border-color: transparent; }
-.people { display: flex; gap: 6px; }
-.people button { border-radius: 50%; opacity: .5; filter: grayscale(.6); transition: opacity .15s, filter .15s; }
+.people { display: flex; gap: 12px; }
+.people button { display: grid; padding: 0; border-radius: 50%; opacity: .5; filter: grayscale(.6); transition: opacity .15s, filter .15s; }
 .people button:hover { opacity: .9; }
 .people button.on { opacity: 1; filter: none; box-shadow: 0 0 0 2px var(--bg2), 0 0 0 4px var(--accent); }
 .due-row { display: flex; gap: 6px; align-items: center; }
