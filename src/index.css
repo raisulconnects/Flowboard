@@ -324,6 +324,8 @@ select.field option { background: var(--bg2); color: var(--text); }
   .card-del { width: 34px; height: 34px; } .add-card { padding: 13px 12px; }
   .fchip { height: 38px; } .popover button { padding: 12px 10px; }
   .team button { width: 34px; height: 34px; }
+  .swatches { display: grid; grid-template-columns: repeat(4, 40px); justify-content: space-between; gap: 8px; }
+  .popover .swatches button { width: 40px; height: 40px; border-radius: 10px; }
 }
 
 /* ---- phones: single-column snap board + bottom sheets ---- */
