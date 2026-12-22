@@ -277,6 +277,8 @@ export default function App() {
   }, [dispatch])
 
   // ---------- derived ----------
+  const matched = filtering ? board.columns.flatMap((c) => c.cardIds).filter((id) => matches(board.cards[id])) : []
+  const clearFilters = () => { setQ(''); setPrios([]); setWho(null); setLabel(null) }
   const total = Object.keys(board.cards).length
   const doneCount = board.columns.filter((c) => c.isDone).reduce((n, c) => n + c.cardIds.length, 0)
   const pct = total ? (doneCount / total) * 100 : 0
@@ -315,7 +317,7 @@ export default function App() {
       { id: 'imp', group: 'Board', label: 'Import board from JSON', icon: ic(<Upload size={15} />), run: importJson },
       { id: 'reset', group: 'Board', label: 'Reset to demo board', icon: ic(<RotateCcw size={15} />), run: () => replaceBoard(seedBoard(), 'Demo board restored') },
       ...PRIORITIES.map((p) => ({ id: 'f-' + p.id, group: 'Filter', label: `Filter: ${p.label} priority`, icon: ic(<Filter size={15} />), run: () => { setPrios([p.id]); setShowFilters(true) } })),
-      { id: 'f-clear', group: 'Filter', label: 'Clear all filters', icon: ic(<X size={15} />), run: () => { setQ(''); setPrios([]); setWho(null); setLabel(null) } },
+      { id: 'f-clear', group: 'Filter', label: 'Clear all filters', icon: ic(<X size={15} />), run: clearFilters },
     ]
     const cards: Cmd[] = Object.values(board.cards).map((c) => ({
       id: 'c-' + c.id, group: 'Cards', label: c.title, hint: board.columns.find((col) => col.cardIds.includes(c.id))?.title,
@@ -399,11 +401,16 @@ export default function App() {
                     <button key={m.id} className={`fchip ${who === m.id ? 'on' : ''}`} style={{ '--c': m.from } as React.CSSProperties} onClick={() => setWho(who === m.id ? null : m.id)}><i />{m.name}</button>
                   ))}
                 </span>
-                {filtering && <button className="btn ghost sm" onClick={() => { setQ(''); setPrios([]); setWho(null); setLabel(null) }}><X size={13} />Clear</button>}
+                {filtering && <button className="btn ghost sm" onClick={clearFilters}><X size={13} />Clear</button>}
               </div>
             </motion.div>
           )}
         </AnimatePresence>
+
+        <div className={filtering ? 'match-bar' : 'sr-only'}>
+          <span role="status">{!filtering ? '' : matched.length ? `${matched.length} of ${total} cards match` : 'No cards match your search or filters'}</span>
+          {filtering && <button onClick={clearFilters}>{matched.length ? 'Clear' : 'Clear search and filters'}</button>}
+        </div>
 
         <DndContext
           sensors={sensors} collisionDetection={collision}

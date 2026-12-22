@@ -99,6 +99,10 @@ kbd { font: 600 10.5px var(--font); padding: 2px 6px; border-radius: 5px; backgr
 .fchip:hover { border-color: var(--border-2); }
 .fchip.on { background: color-mix(in srgb, var(--c) 20%, transparent); border-color: var(--c); color: var(--text); }
 
+.match-bar { display: flex; align-items: center; gap: 12px; padding: 10px 26px 0; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.match-bar button { padding: 2px 4px; border-radius: 6px; font-weight: 700; color: var(--accent); }
+.match-bar button:hover { text-decoration: underline; }
+
 /* board */
 .board { flex: 1; min-height: 0; display: flex; align-items: flex-start; gap: 16px; padding: 20px 24px 24px; overflow-x: auto; overflow-y: hidden; transition: padding .4s cubic-bezier(.2,.8,.2,1); }
 .board.with-insights { padding-right: 420px; }

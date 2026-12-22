@@ -67,7 +67,7 @@ export const ColumnView = memo(function ColumnView(p: Props) {
         <span
           className={`count ${over ? 'bad' : full ? 'warn' : ''}`}
           title={over ? 'Over the work-in-progress limit' : undefined}
-        >{cards.length}{column.wip !== undefined && <small>/{column.wip}</small>}</span>
+        >{p.filtering && <span className="hits">{cards.filter(p.matches).length} of </span>}{cards.length}{column.wip !== undefined && <small>/{column.wip}</small>}</span>
         <span className="grow" />
         <div ref={menuRef} className="menu-wrap" onPointerDown={(e) => e.stopPropagation()}>
           <button className="icon-btn sm" aria-label="Column menu" onClick={() => setMenu((m) => !m)}><MoreHorizontal size={16} /></button>
