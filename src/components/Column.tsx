@@ -30,6 +30,7 @@ export const ColumnView = memo(function ColumnView(p: Props) {
     transition: { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' },
   })
   const [menu, setMenu] = useState(false)
+  const [confirming, setConfirming] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   useClickOutside(menuRef, () => setMenu(false), menu)
@@ -80,7 +81,7 @@ export const ColumnView = memo(function ColumnView(p: Props) {
         >{p.filtering && <span className="hits">{cards.filter(p.matches).length} of </span>}{cards.length}{column.wip !== undefined && <small>/{column.wip}</small>}</span>
         <span className="grow" />
         <div ref={menuRef} className="menu-wrap" onPointerDown={(e) => e.stopPropagation()}>
-          <button className="icon-btn sm" aria-label="Column menu" onClick={() => setMenu((m) => !m)}><MoreHorizontal size={16} /></button>
+          <button className="icon-btn sm" aria-label="Column menu" onClick={() => { setConfirming(false); setMenu((m) => !m) }}><MoreHorizontal size={16} /></button>
           <AnimatePresence>
             {menu && (
               <motion.div
@@ -105,7 +106,12 @@ export const ColumnView = memo(function ColumnView(p: Props) {
                       onClick={() => dispatch({ t: 'updateColumn', id: column.id, patch: { color: c } })} />
                   ))}
                 </div>
-                <button className="danger" onClick={() => { p.onDeleteColumn(column.id); setMenu(false) }}><Trash2 size={14} />Delete column</button>
+                <button className="danger" onClick={() => {
+                  if (cards.length && !confirming) { setConfirming(true); return }
+                  p.onDeleteColumn(column.id); setMenu(false)
+                }}>
+                  <Trash2 size={14} /><span aria-live="polite">{confirming ? `Delete with ${cards.length} ${cards.length === 1 ? 'card' : 'cards'}?` : 'Delete column'}</span>
+                </button>
               </motion.div>
             )}
           </AnimatePresence>
