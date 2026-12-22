@@ -1,5 +1,5 @@
-import { memo, useRef, useState, type CSSProperties } from 'react'
-import { useSortable } from '@dnd-kit/sortable'
+import { memo, useState, type CSSProperties } from 'react'
+import { defaultAnimateLayoutChanges, useSortable, type AnimateLayoutChanges } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { motion } from 'motion/react'
 import { AlignLeft, CalendarDays, Check, CheckSquare, Flame, ArrowUp, Equal, ArrowDown, Trash2 } from 'lucide-react'
@@ -20,8 +20,8 @@ interface ViewProps {
   onDelete?: () => void
 }
 
-export function CardView({ card, done, dim, overlay, placeholder, onOpen, onDelete }: ViewProps) {
-  const ref = useRef<HTMLDivElement>(null)
+export const CardView = memo(function CardView({ card, done, dim, overlay, placeholder, onOpen, onDelete }: ViewProps) {
+
   const due = dueInfo(card.due, done)
   const P = PIcon[card.priority]
   const total = card.subtasks.length
@@ -29,7 +29,6 @@ export function CardView({ card, done, dim, overlay, placeholder, onOpen, onDele
 
   return (
     <div
-      ref={ref}
       className={`card ${overlay ? 'is-overlay' : ''} ${placeholder ? 'is-placeholder' : ''} ${dim ? 'is-dim' : ''} ${done ? 'is-done' : ''}`}
       onClick={onOpen}
       style={{ '--pc': PColor[card.priority] } as CSSProperties}
@@ -48,7 +47,7 @@ export function CardView({ card, done, dim, overlay, placeholder, onOpen, onDele
       {card.description && <p className="card-desc"><AlignLeft size={12} />{card.description}</p>}
       {total > 0 && (
         <div className="card-progress" title={`${doneCount}/${total} subtasks`}>
-          <div className="bar"><motion.i animate={{ width: `${(doneCount / total) * 100}%` }} transition={{ type: 'spring', stiffness: 160, damping: 20 }} /></div>
+          <div className="bar"><i style={{ width: `${(doneCount / total) * 100}%` }} /></div>
         </div>
       )}
       <div className="card-meta">
@@ -66,7 +65,7 @@ export function CardView({ card, done, dim, overlay, placeholder, onOpen, onDele
       )}
     </div>
   )
-}
+})
 
 interface SortableProps {
   card: Card
@@ -77,16 +76,17 @@ interface SortableProps {
   onDelete: (id: string) => void
 }
 
+// while a drag is in progress, cards also slide when one enters or leaves their column
+const animateLayoutChanges: AnimateLayoutChanges = (args) => args.isSorting || defaultAnimateLayoutChanges(args)
+const SHIFT = { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' }
+
+/** Re-renders on every drag step, so it only positions the card; the content below is memoised. */
 export const SortableCard = memo(function SortableCard({ card, columnId, done, dim, onOpen, onDelete }: SortableProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: card.id, data: { type: 'card', columnId },
     attributes: { role: 'group', roleDescription: 'draggable card' }, // a button may not contain the delete button
-    transition: { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' },
+    transition: SHIFT, animateLayoutChanges,
   })
-  const [fresh] = useState(() => Date.now() - card.createdAt < 1200)
-  const [removing, setRemoving] = useState(false)
-  const [busy, setBusy] = useState(fresh)
-
   const style: CSSProperties = { transform: CSS.Transform.toString(transform), transition, willChange: transform ? 'transform' : undefined }
 
   return (
@@ -95,6 +95,16 @@ export const SortableCard = memo(function SortableCard({ card, columnId, done, d
       aria-label={`${card.title}. Press E to open, Space to pick up and move.`} aria-keyshortcuts="E"
       onKeyDown={(e) => { listeners?.onKeyDown?.(e); if (e.key.toLowerCase() === 'e' && e.target === e.currentTarget) { e.preventDefault(); onOpen(card.id) } }}
     >
+      <CardBody card={card} done={done} dim={dim} placeholder={isDragging} onOpen={onOpen} onDelete={onDelete} />
+    </div>
+  )
+})
+
+const CardBody = memo(function CardBody({ card, done, dim, placeholder, onOpen, onDelete }: Omit<SortableProps, 'columnId'> & { placeholder: boolean }) {
+  const [fresh] = useState(() => Date.now() - card.createdAt < 1200)
+  const [removing, setRemoving] = useState(false)
+  const [busy, setBusy] = useState(fresh)
+  return (
       <motion.div
         initial={fresh ? { opacity: 0, scale: 0.88, height: 0, y: -12 } : false}
         animate={removing
@@ -105,10 +115,9 @@ export const SortableCard = memo(function SortableCard({ card, columnId, done, d
         onAnimationComplete={() => { setBusy(false); if (removing) onDelete(card.id) }}
       >
         <CardView
-          card={card} done={done} dim={dim} placeholder={isDragging}
+          card={card} done={done} dim={dim} placeholder={placeholder}
           onOpen={() => onOpen(card.id)} onDelete={() => { setBusy(true); setRemoving(true) }}
         />
       </motion.div>
-    </div>
   )
 })

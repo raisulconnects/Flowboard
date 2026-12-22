@@ -19,7 +19,7 @@ interface Props {
   onDeleteCard: (id: string) => void
   onDeleteColumn: (id: string) => void
   composing: boolean
-  setComposing: (open: boolean) => void
+  setComposing: (id: string | null) => void
 }
 
 export const ColumnView = memo(function ColumnView(p: Props) {
@@ -136,14 +136,14 @@ export const ColumnView = memo(function ColumnView(p: Props) {
           {p.composing && (
             <Composer
               onAdd={(title) => dispatch({ t: 'addCard', col: column.id, title })}
-              onClose={() => p.setComposing(false)}
+              onClose={() => p.setComposing(null)}
             />
           )}
         </AnimatePresence>
       </div>
 
       {!p.composing && (
-        <button className="add-card" onClick={() => p.setComposing(true)}><Plus size={15} />Add card</button>
+        <button className="add-card" onClick={() => p.setComposing(column.id)}><Plus size={15} />Add card</button>
       )}
     </motion.section>
     </div>

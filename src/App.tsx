@@ -1,11 +1,11 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
-  DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, closestCenter, getFirstCollision,
+  DndContext, DragOverlay, defaultDropAnimationSideEffects, KeyboardSensor, MouseSensor, TouchSensor, closestCenter, getFirstCollision,
   pointerWithin, rectIntersection, useSensor, useSensors, MeasuringStrategy,
-  type CollisionDetection, type DragEndEvent, type DragOverEvent, type DragStartEvent, type KeyboardCoordinateGetter, type UniqueIdentifier,
+  type CollisionDetection, type DropAnimation, type DragEndEvent, type DragOverEvent, type DragStartEvent, type KeyboardCoordinateGetter, type UniqueIdentifier,
 } from '@dnd-kit/core'
 import { SortableContext, horizontalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
-import { AnimatePresence, LayoutGroup, MotionConfig, motion } from 'motion/react'
+import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import {
   BarChart3, Keyboard, Download, Filter, LayoutGrid, Moon, Plus, RotateCcw, Redo2, Search, Sparkles, Sun, Trash2, Undo2, Upload, X, Columns3, Menu, PartyPopper,
 } from 'lucide-react'
@@ -42,6 +42,12 @@ const keyboardCoordinates: KeyboardCoordinateGetter = (e, args) => {
     .map((c) => ({ id: c.id, rect: droppableRects.get(c.id) })).filter((c) => c.rect).sort((a, b) => a.rect!.left - b.rect!.left)
   const rect = ids[ids.findIndex((c) => c.id === (over?.id ?? active.id)) + step]?.rect
   return rect ? { x: rect.left, y: rect.top } : undefined
+}
+
+const DROP: DropAnimation = {
+  duration: 170, easing: 'cubic-bezier(.2,.8,.2,1)',
+  // `dropping` straightens the tilted card on the way down, so it does not snap at the end
+  sideEffects: defaultDropAnimationSideEffects({ styles: { active: { opacity: '0' } }, className: { dragOverlay: 'dropping' } }),
 }
 
 const isTyping = () => {
@@ -125,28 +131,33 @@ export default function App() {
   )
   const [active, setActive] = useState<{ id: UniqueIdentifier; type: 'card' | 'column' } | null>(null)
   const snapshot = useRef<Board | null>(null)
+  const lastOver = useRef<UniqueIdentifier | null>(null)
 
   const findCol = (id: UniqueIdentifier) => boardRef.current.columns.find((c) => c.id === id || c.cardIds.includes(id as string))
 
   const collision: CollisionDetection = useCallback((args) => {
     const b = boardRef.current
-    if (args.active.data.current?.type === 'column') {
-      return closestCenter({ ...args, droppableContainers: args.droppableContainers.filter((c) => b.columns.some((x) => x.id === c.id)) })
-    }
-    const pointer = pointerWithin(args)
-    const hits = pointer.length ? pointer : rectIntersection(args)
+    // find the column first, then only look at its cards: measuring every card on each pointer move is slow
+    const columns = { ...args, droppableContainers: args.droppableContainers.filter((c) => c.data.current?.type === 'column') }
+    if (args.active.data.current?.type === 'column') return closestCenter(columns)
+    const pointer = pointerWithin(columns)
+    const hits = pointer.length ? pointer : rectIntersection(columns)
     let overId = getFirstCollision(hits, 'id')
-    if (overId == null) return []
+    // in the gap between columns, hold the last position instead of springing back
+    if (overId == null) return lastOver.current == null ? [] : [{ id: lastOver.current }]
     const col = b.columns.find((c) => c.id === overId)
     if (col && col.cardIds.length) {
-      const inner = closestCenter({ ...args, droppableContainers: args.droppableContainers.filter((c) => c.id !== overId && col.cardIds.includes(c.id as string)) })
+      const ids = new Set<UniqueIdentifier>(col.cardIds)
+      const inner = closestCenter({ ...args, droppableContainers: args.droppableContainers.filter((c) => ids.has(c.id)) })
       overId = inner[0]?.id ?? overId
     }
+    lastOver.current = overId
     return [{ id: overId }]
   }, [])
 
   const onDragStart = (e: DragStartEvent) => {
     snapshot.current = boardRef.current
+    lastOver.current = null
     setActive({ id: e.active.id, type: e.active.data.current?.type })
     document.body.classList.add('dragging')
     buzz(12)
@@ -159,7 +170,7 @@ export default function App() {
     if (e.over.data.current?.type === 'card') {
       const overIdx = to.cardIds.indexOf(e.over.id as string)
       const t = e.active.rect.current.translated
-      const below = !!t && t.top > e.over.rect.top + e.over.rect.height / 2
+      const below = !!t && t.top + t.height / 2 > e.over.rect.top + e.over.rect.height / 2
       index = overIdx + (below ? 1 : 0)
     }
     dispatch({ t: 'moveCard', id: e.active.id as string, to: to.id, index, live: true })
@@ -219,7 +230,7 @@ export default function App() {
     el.classList.toggle('more-left', el.scrollLeft > 8)
     el.classList.toggle('more-right', el.scrollWidth - el.clientWidth - el.scrollLeft > 8)
   }, [])
-  useLayoutEffect(markOverflow)
+  useLayoutEffect(markOverflow, [markOverflow, board.columns.length, addingCol]) // reads layout, so not on every render
   useEffect(() => {
     const ro = new ResizeObserver(markOverflow)
     ro.observe(mainRef.current!)
@@ -342,6 +353,7 @@ export default function App() {
   }
 
   const cmds: Cmd[] = useMemo(() => {
+    if (!palette) return []
     const ic = (n: React.ReactNode) => n
     const base: Cmd[] = [
       { id: 'new', group: 'Actions', label: 'New card', hint: 'N', icon: ic(<Plus size={15} />), run: () => setComposer(board.columns[0]?.id ?? null) },
@@ -364,7 +376,7 @@ export default function App() {
     }))
     return [...base, ...cards]
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [board, theme])
+  }, [board, theme, palette])
 
   const activeCard = active?.type === 'card' ? board.cards[active.id as string] : null
   const activeDone = activeCard ? !!board.columns.find((c) => c.cardIds.includes(activeCard.id))?.isDone : false
@@ -461,18 +473,18 @@ export default function App() {
           onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={onDragCancel}
         >
           <main ref={mainRef} onScroll={markOverflow} id="board" aria-label="Board columns" onKeyDown={onBoardKey} className={`board ${insights ? 'with-insights' : ''}`}>
-            <LayoutGroup>
+
               <SortableContext items={board.columns.map((c) => c.id)} strategy={horizontalListSortingStrategy}>
                 {board.columns.map((col, i) => (
                   <ColumnView
                     key={col.id} column={col} index={i} cards={board.cards} filtering={filtering}
                     matches={matches} dispatch={dispatch} onOpen={open}
                     onDeleteCard={deleteCard} onDeleteColumn={deleteColumn}
-                    composing={composer === col.id} setComposing={(o) => setComposer(o ? col.id : null)}
+                    composing={composer === col.id} setComposing={setComposer}
                   />
                 ))}
               </SortableContext>
-              <motion.div layout className="add-col-wrap" transition={{ type: 'spring', stiffness: 300, damping: 30 }}>
+              <div className="add-col-wrap">
                 {addingCol ? (
                   <form className="add-col open" onSubmit={(e) => {
                     e.preventDefault()
@@ -485,14 +497,13 @@ export default function App() {
                 ) : (
                   <button className="add-col" title="Add column" onClick={() => setAddingCol(true)}><Plus size={18} aria-label="Add column" /></button>
                 )}
-              </motion.div>
-            </LayoutGroup>
+              </div>
+
           </main>
-          <DragOverlay dropAnimation={{ duration: 380, easing: 'cubic-bezier(.2,1.1,.3,1)' }} zIndex={80}>
+          <DragOverlay dropAnimation={DROP} zIndex={80}>
             {activeCard && (
-              <motion.div initial={{ scale: 1, rotate: 0 }} animate={{ scale: 1.03, rotate: 2 }} transition={{ type: 'spring', stiffness: 400, damping: 20 }}>
-                <CardView card={activeCard} done={activeDone} overlay />
-              </motion.div>
+              // dnd-kit measures the outer div; tilting it directly would make the card land a few pixels off
+              <div><div className="lift"><CardView card={activeCard} done={activeDone} overlay /></div></div>
             )}
           </DragOverlay>
         </DndContext>
