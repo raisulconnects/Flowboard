@@ -150,5 +150,5 @@ export function useBoard() {
     return () => window.removeEventListener('storage', h)
   }, [])
 
-  return { board: state.board, dispatch, canUndo: state.past.length > 0, canRedo: state.future.length > 0, saveFailed }
+  return { board: state.board, dispatch, undoTarget: state.past.at(-1), canUndo: state.past.length > 0, canRedo: state.future.length > 0, saveFailed }
 }

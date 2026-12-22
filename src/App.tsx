@@ -27,7 +27,8 @@ const Shortcuts = lazy(() => import('./components/Shortcuts'))
 const buzz = (p: number | number[]) => { try { navigator.vibrate?.(p) } catch { /* unsupported */ } }
 import { Avatar, CountUp } from './ui'
 
-interface Toast { id: number; msg: string; undo?: boolean; icon?: 'party' }
+/** `undo` is the board from before the action; Undo is offered only while that is still the latest history step. */
+interface Toast { id: number; msg: string; undo?: Board; icon?: 'party' }
 
 /** Columns step to the neighbouring column; the stock getter would snap to a card inside the same column. */
 const keyboardCoordinates: KeyboardCoordinateGetter = (e, args) => {
@@ -48,7 +49,7 @@ const isTyping = () => {
 }
 
 export default function App() {
-  const { board, dispatch, canUndo, canRedo, saveFailed } = useBoard()
+  const { board, dispatch, undoTarget, canUndo, canRedo, saveFailed } = useBoard()
   const boardRef = useRef(board)
   useLayoutEffect(() => { boardRef.current = board })
 
@@ -91,15 +92,27 @@ export default function App() {
   }, [])
 
   const deleteCard = useCallback((id: string) => {
-    const c = boardRef.current.cards[id]
+    const before = boardRef.current
+    const c = before.cards[id]
     dispatch({ t: 'deleteCard', id })
-    if (c) toast(`Deleted “${c.title.slice(0, 40)}”`, { undo: true })
+    if (c) toast(`Deleted “${c.title.slice(0, 40)}”`, { undo: before })
   }, [dispatch, toast])
   const deleteColumn = useCallback((id: string) => {
-    const c = boardRef.current.columns.find((x) => x.id === id)
+    const before = boardRef.current
+    const c = before.columns.find((x) => x.id === id)
     dispatch({ t: 'deleteColumn', id })
-    if (c) toast(`Deleted column “${c.title}”`, { undo: true })
+    if (c) toast(`Deleted column “${c.title}”`, { undo: before })
   }, [dispatch, toast])
+  const clearDone = () => {
+    const before = boardRef.current
+    const n = before.columns.find((c) => c.isDone)?.cardIds.length ?? 0
+    if (!n) { toast('There are no Done cards to clear'); return }
+    dispatch({ t: 'clearDone' }); toast('Done column cleared', { undo: before })
+  }
+  const replaceBoard = (next: Board, msg: string) => {
+    const before = boardRef.current
+    dispatch({ t: 'replace', board: next }); toast(msg, { undo: before })
+  }
   const open = useCallback((id: string) => { lastFocus.current = document.activeElement as HTMLElement; setOpenId(id) }, [])
 
   // ---------- drag & drop ----------
@@ -281,7 +294,7 @@ export default function App() {
         if (file.size > 5_000_000) throw new Error('too large')
         const b = sanitizeBoard(JSON.parse(await file.text()))
         if (!b) throw new Error('invalid')
-        dispatch({ t: 'replace', board: b }); toast('Board imported', { undo: true })
+        replaceBoard(b, 'Board imported')
       } catch { toast('That file is not a valid board') }
     }
     i.click()
@@ -296,10 +309,10 @@ export default function App() {
       { id: 'ins', group: 'Actions', label: 'Toggle insights', hint: 'I', icon: ic(<BarChart3 size={15} />), run: () => setInsights((v) => !v) },
       { id: 'theme', group: 'Actions', label: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme', icon: ic(theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />), run: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')) },
       { id: 'undo', group: 'Actions', label: 'Undo', hint: 'Ctrl Z', icon: ic(<Undo2 size={15} />), run: () => dispatch({ t: 'undo' }) },
-      { id: 'clear', group: 'Actions', label: 'Archive all Done cards', icon: ic(<Trash2 size={15} />), run: () => { dispatch({ t: 'clearDone' }); toast('Done column cleared', { undo: true }) } },
+      { id: 'clear', group: 'Actions', label: 'Archive all Done cards', icon: ic(<Trash2 size={15} />), run: clearDone },
       { id: 'exp', group: 'Board', label: 'Export board as JSON', icon: ic(<Download size={15} />), run: exportJson },
       { id: 'imp', group: 'Board', label: 'Import board from JSON', icon: ic(<Upload size={15} />), run: importJson },
-      { id: 'reset', group: 'Board', label: 'Reset to demo board', icon: ic(<RotateCcw size={15} />), run: () => { dispatch({ t: 'replace', board: seedBoard() }); toast('Demo board restored', { undo: true }) } },
+      { id: 'reset', group: 'Board', label: 'Reset to demo board', icon: ic(<RotateCcw size={15} />), run: () => replaceBoard(seedBoard(), 'Demo board restored') },
       ...PRIORITIES.map((p) => ({ id: 'f-' + p.id, group: 'Filter', label: `Filter: ${p.label} priority`, icon: ic(<Filter size={15} />), run: () => { setPrios([p.id]); setShowFilters(true) } })),
       { id: 'f-clear', group: 'Filter', label: 'Clear all filters', icon: ic(<X size={15} />), run: () => { setQ(''); setPrios([]); setWho(null); setLabel(null) } },
     ]
@@ -450,7 +463,7 @@ export default function App() {
             <motion.div key={t.id} layout className="toast" initial={{ opacity: 0, y: 30, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.9, y: 10 }} transition={{ type: 'spring', stiffness: 400, damping: 28 }}>
               {t.icon === 'party' && <PartyPopper size={16} className="tp" />}
               <span>{t.msg}</span>
-              {t.undo && <button onClick={() => { dispatch({ t: 'undo' }); setToasts((x) => x.filter((y) => y.id !== t.id)) }}>Undo</button>}
+              {t.undo && t.undo === undoTarget && <button onClick={() => { dispatch({ t: 'undo' }); setToasts((x) => x.filter((y) => y.id !== t.id)) }}>Undo</button>}
             </motion.div>
           ))}
         </AnimatePresence>
