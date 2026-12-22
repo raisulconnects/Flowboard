@@ -162,7 +162,8 @@ kbd { font: 600 10.5px var(--font); padding: 2px 6px; border-radius: 5px; backgr
 .card-labels { display: flex; flex-wrap: wrap; gap: 5px; }
 .chip { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 6px; color: color-mix(in srgb, var(--c) 70%, var(--tint)); background: color-mix(in srgb, var(--c) 15%, transparent); border: 1px solid color-mix(in srgb, var(--c) 28%, transparent); }
 [data-theme='light'] .chip { color: color-mix(in srgb, var(--c) 55%, #000); }
-.prio { color: color-mix(in srgb, var(--pc) 65%, var(--tint)); }
+.card-meta:not(:has(> :not(.grow, .avatar-stack:empty))) { display: none; }
+.prio { display: inline-flex; align-items: center; gap: 3px; margin-right: 3px; font-size: 12px; font-weight: 650; color: color-mix(in srgb, var(--pc) 65%, var(--tint)); }
 .card-title { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; font-size: 14px; line-height: 1.38; }
 .card-title > span:last-child { min-width: 0; } .card-title, .card-desc, .subtasks .txt, .toast span { overflow-wrap: anywhere; }
 .card.is-done .card-title span:last-child { color: var(--text-2); text-decoration: line-through; text-decoration-color: var(--text-3); }

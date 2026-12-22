@@ -2,12 +2,12 @@ import { memo, useRef, useState, type CSSProperties } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { motion } from 'motion/react'
-import { AlignLeft, CalendarDays, Check, CheckSquare, Flame, ArrowUp, Minus, ArrowDown, Trash2 } from 'lucide-react'
-import { LABELS, type Card, type Priority } from '../types'
+import { AlignLeft, CalendarDays, Check, CheckSquare, Flame, ArrowUp, Equal, ArrowDown, Trash2 } from 'lucide-react'
+import { LABELS, PRIORITIES, type Card, type Priority } from '../types'
 import { AvatarStack } from '../ui'
 import { dueInfo } from '../utils'
 
-const PIcon: Record<Priority, typeof Flame> = { urgent: Flame, high: ArrowUp, medium: Minus, low: ArrowDown }
+const PIcon: Record<Priority, typeof Flame> = { urgent: Flame, high: ArrowUp, medium: Equal, low: ArrowDown }
 const PColor: Record<Priority, string> = { urgent: '#ef4444', high: '#f59e0b', medium: '#3b82f6', low: '#64748b' }
 
 interface ViewProps {
@@ -35,13 +35,12 @@ export function CardView({ card, done, dim, overlay, placeholder, onOpen, onDele
       style={{ '--pc': PColor[card.priority] } as CSSProperties}
     >
       <span className="card-edge" />
-      {card.labels.length > 0 && (
-        <div className="card-labels">
-          {card.labels.map((l) => (
-            <span key={l} className="chip" style={{ '--c': LABELS[l] ?? '#888' } as CSSProperties}>{l}</span>
-          ))}
-        </div>
-      )}
+      <div className="card-labels">
+        <span className="prio" title={`${card.priority} priority`}><P size={13} strokeWidth={2.6} />{PRIORITIES.find((p) => p.id === card.priority)?.label}</span>
+        {card.labels.map((l) => (
+          <span key={l} className="chip" style={{ '--c': LABELS[l] ?? '#888' } as CSSProperties}>{l}</span>
+        ))}
+      </div>
       <div className="card-title">
         {done && <span className="tick"><Check size={11} strokeWidth={3.5} /></span>}
         <span>{card.title}</span>
@@ -53,7 +52,6 @@ export function CardView({ card, done, dim, overlay, placeholder, onOpen, onDele
         </div>
       )}
       <div className="card-meta">
-        <span className="prio" title={`${card.priority} priority`}><P size={13} strokeWidth={2.6} /></span>
         {due && <span className={`due due-${due.tone}`}><CalendarDays size={12} />{due.label}</span>}
         {total > 0 && <span className="sub"><CheckSquare size={12} />{doneCount}/{total}</span>}
         <span className="grow" />
