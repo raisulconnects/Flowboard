@@ -47,7 +47,7 @@ kbd { font: 600 10.5px var(--font); padding: 2px 6px; border-radius: 5px; backgr
 /* topbar */
 .topbar { display: flex; align-items: center; gap: 20px; padding: 14px 24px; margin: 14px 16px 0; border-radius: 18px; background: var(--glass); border: 1px solid var(--border); box-shadow: var(--shadow); }
 .brand { display: flex; align-items: center; gap: 12px; min-width: 230px; }
-.logo { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); }
+.logo { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); }
 .board-title { background: none; border: 0; font: 700 19px var(--display); letter-spacing: -.015em; width: 220px; padding: 2px 6px; margin-left: -6px; border-radius: 8px; outline: 0; transition: background .2s; }
 .board-title:hover, .board-title:focus { background: var(--surface-2); }
 .progress-line { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-3); margin-top: 2px; }
