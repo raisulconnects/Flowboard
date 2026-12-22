@@ -17,6 +17,7 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
+    "@supabase/supabase-js": "^2.121.0",
     "canvas-confetti": "^1.9.4",
     "lucide-react": "^1.94.0",
     "motion": "^15.0.3",

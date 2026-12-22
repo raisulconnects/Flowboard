@@ -6,8 +6,8 @@ import type { Board } from '../types'
 const mkBoard = (): Board => ({
   title: 't',
   cards: {
-    a: { id: 'a', title: 'A', description: '', priority: 'low', labels: [], assignees: [], subtasks: [], createdAt: 1 },
-    b: { id: 'b', title: 'B', description: '', priority: 'urgent', labels: [], assignees: [], subtasks: [], createdAt: 2 },
+    a: { id: 'a', title: 'A', description: '', priority: 'low', labels: [], subtasks: [], createdAt: 1 },
+    b: { id: 'b', title: 'B', description: '', priority: 'urgent', labels: [], subtasks: [], createdAt: 2 },
   },
   columns: [
     { id: 'todo', title: 'Todo', color: '#fff', cardIds: ['a', 'b'] },
@@ -67,6 +67,10 @@ describe('reducer', () => {
 describe('sanitizeBoard', () => {
   it('accepts a valid board', () => {
     expect(sanitizeBoard(mkBoard())?.columns).toHaveLength(2)
+  })
+  it('loads old boards and drops their assignees', () => {
+    const old = { ...mkBoard(), cards: { a: { title: 'A', assignees: ['ava'] } } }
+    expect(sanitizeBoard(old)?.cards.a).not.toHaveProperty('assignees')
   })
   it('rejects garbage', () => {
     expect(sanitizeBoard(null)).toBeNull()

@@ -8,7 +8,6 @@ export interface Card {
   description: string
   priority: Priority
   labels: string[]
-  assignees: string[]
   due?: string // yyyy-mm-dd
   subtasks: Subtask[]
   createdAt: number
@@ -45,13 +44,5 @@ export const LABELS: Record<string, string> = {
   Research: '#f59e0b',
   Marketing: '#10b981',
 }
-
-export const TEAM = [
-  { id: 'ava', name: 'Ava Chen', from: '#c2410c', to: '#c2410c' },
-  { id: 'leo', name: 'Leo Park', from: '#1d4ed8', to: '#1d4ed8' },
-  { id: 'mia', name: 'Mia Torres', from: '#a21caf', to: '#a21caf' },
-  { id: 'sam', name: 'Sam Okafor', from: '#0f766e', to: '#0f766e' },
-  { id: 'zoe', name: 'Zoe Laurent', from: '#a16207', to: '#a16207' },
-]
 
 export const COLUMN_COLORS = ['#6b8afd', '#06b6d4', '#f59e0b', '#10b981', '#ec4899', '#3b82f6', '#ef4444', '#64748b']

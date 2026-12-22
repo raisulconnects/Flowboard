@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { motion, useDragControls } from 'motion/react'
-import { CalendarDays, Plus, Trash2, X, Tag, Users, Flag, ListChecks, AlignLeft, Columns3 } from 'lucide-react'
-import { LABELS, PRIORITIES, TEAM, type Board } from '../types'
+import { CalendarDays, Plus, Trash2, X, Tag, Flag, ListChecks, AlignLeft, Columns3 } from 'lucide-react'
+import { LABELS, PRIORITIES, type Board } from '../types'
 import type { Action } from '../store'
 import { uid } from '../seed'
-import { Avatar } from '../ui'
 import { useFocusTrap } from '../utils'
 
 interface Props { board: Board; id: string; dispatch: (a: Action) => void; onClose: () => void; onDelete: (id: string) => void }
@@ -102,15 +101,6 @@ export default function CardModal({ board, id, dispatch, onClose, onDelete }: Pr
             <div className="chips" role="group" aria-labelledby="f-labels">
               {Object.entries(LABELS).map(([l, c]) => (
                 <button key={l} aria-pressed={card.labels.includes(l)} className={`chip pick ${card.labels.includes(l) ? 'on' : ''}`} style={{ '--c': c } as CSSProperties} onClick={() => up({ labels: toggle(card.labels, l) })}>{l}</button>
-              ))}
-            </div>
-
-            <h4 id="f-people"><Users size={14} />Assignees</h4>
-            <div className="people" role="group" aria-labelledby="f-people">
-              {TEAM.map((m) => (
-                <button key={m.id} aria-pressed={card.assignees.includes(m.id)} aria-label={m.name} className={card.assignees.includes(m.id) ? 'on' : ''} title={m.name} onClick={() => up({ assignees: toggle(card.assignees, m.id) })}>
-                  <Avatar id={m.id} size={28} />
-                </button>
               ))}
             </div>
 

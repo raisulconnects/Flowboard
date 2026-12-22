@@ -24,7 +24,6 @@ export function sanitizeBoard(input: unknown): Board | null {
       description: str(raw.description),
       priority: PRIORITIES.includes(raw.priority as Priority) ? (raw.priority as Priority) : 'medium',
       labels: strArr(raw.labels),
-      assignees: strArr(raw.assignees),
       due,
       subtasks: (Array.isArray(raw.subtasks) ? raw.subtasks : []).filter(isObj).slice(0, 100).map((s) => ({
         id: str(s.id, newId(), 40), text: str(s.text, '', 300), done: s.done === true,

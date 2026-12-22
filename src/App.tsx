@@ -7,16 +7,17 @@ import {
 import { SortableContext, horizontalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import {
-  BarChart3, Keyboard, Download, Filter, LayoutGrid, Moon, Plus, RotateCcw, Redo2, Search, Sparkles, Sun, Trash2, Undo2, Upload, X, Columns3, Menu, PartyPopper,
+  BarChart3, Keyboard, Download, Filter, LayoutGrid, Moon, Plus, RotateCcw, Redo2, Search, Sparkles, Sun, Trash2, Undo2, Upload, X, Columns3, Menu, PartyPopper, LogOut,
 } from 'lucide-react'
 import { useBoard } from './store'
-import { LABELS, PRIORITIES, TEAM, type Board, type Card, type Priority } from './types'
+import { LABELS, PRIORITIES, type Board, type Card, type Priority } from './types'
 import { seedBoard } from './seed'
 import { ColumnView } from './components/Column'
 import { CardView } from './components/Card'
 import type { Cmd } from './components/Palette'
 import { sanitizeBoard } from './storage'
 import { MOD } from './utils'
+import { ConflictDialog } from './components/ConflictDialog'
 import { ModalSkeleton, PanelSkeleton } from './components/Skeletons'
 
 // heavy, rarely-needed surfaces load on demand
@@ -26,7 +27,7 @@ const Insights = lazy(() => import('./components/Insights'))
 const Shortcuts = lazy(() => import('./components/Shortcuts'))
 
 const buzz = (p: number | number[]) => { try { navigator.vibrate?.(p) } catch { /* unsupported */ } }
-import { Avatar, CountUp } from './ui'
+import { CountUp } from './ui'
 
 /** `undo` is the board from before the action; Undo is offered only while that is still the latest history step. */
 interface Toast { id: number; msg: string; undo?: Board; icon?: 'party' }
@@ -55,8 +56,8 @@ const isTyping = () => {
   return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
 }
 
-export default function App() {
-  const { board, dispatch, undoTarget, canUndo, canRedo, saveFailed } = useBoard()
+export default function App({ user, signOut }: { user: string; signOut: () => Promise<void> }) {
+  const { board, dispatch, undoTarget, canUndo, canRedo, saveFailed, syncFailed, conflict, resolveConflict, syncNow } = useBoard(user)
   const boardRef = useRef(board)
   useLayoutEffect(() => { boardRef.current = board })
 
@@ -68,18 +69,16 @@ export default function App() {
 
   const [q, setQ] = useState('')
   const [prios, setPrios] = useState<Priority[]>([])
-  const [who, setWho] = useState<string | null>(null)
   const [label, setLabel] = useState<string | null>(null)
   const [showFilters, setShowFilters] = useState(false)
-  const filtering = !!q.trim() || prios.length > 0 || !!who || !!label
+  const filtering = !!q.trim() || prios.length > 0 || !!label
   const matches = useCallback((c: Card) => {
     const s = q.trim().toLowerCase()
     if (s && !(c.title + ' ' + c.description + ' ' + c.labels.join(' ')).toLowerCase().includes(s)) return false
     if (prios.length && !prios.includes(c.priority)) return false
-    if (who && !c.assignees.includes(who)) return false
     if (label && !c.labels.includes(label)) return false
     return true
-  }, [q, prios, who, label])
+  }, [q, prios, label])
 
   const [openId, setOpenId] = useState<string | null>(null)
   const lastFocus = useRef<HTMLElement | null>(null)
@@ -296,7 +295,7 @@ export default function App() {
 
   // ---------- keyboard ----------
   const dialogOpen = useRef(false)
-  useLayoutEffect(() => { dialogOpen.current = help || !!(openId && board.cards[openId]) })
+  useLayoutEffect(() => { dialogOpen.current = help || !!conflict || !!(openId && board.cards[openId]) })
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey
@@ -328,7 +327,7 @@ export default function App() {
     el?.querySelector('.card')?.animate([{ boxShadow: `0 0 0 3px ${ring}` }, { boxShadow: `0 0 0 3px ${ring}`, offset: 0.8 }, { boxShadow: '0 0 0 3px transparent' }], 1800)
     setLive(`${board.cards[id].title}, match ${matched.indexOf(id) + 1} of ${matched.length}`)
   }
-  const clearFilters = () => { setQ(''); setPrios([]); setWho(null); setLabel(null) }
+  const clearFilters = () => { setQ(''); setPrios([]); setLabel(null) }
   const total = Object.keys(board.cards).length
   const doneCount = board.columns.filter((c) => c.isDone).reduce((n, c) => n + c.cardIds.length, 0)
   const pct = total ? (doneCount / total) * 100 : 0
@@ -352,6 +351,12 @@ export default function App() {
     i.click()
   }
 
+  const logOut = async () => {
+    // logging out clears this browser's copy, so never do it with changes the cloud lacks
+    if (await syncNow()) await signOut()
+    else toast('Can’t log out yet: some changes haven’t reached the cloud')
+  }
+
   const cmds: Cmd[] = useMemo(() => {
     if (!palette) return []
     const ic = (n: React.ReactNode) => n
@@ -367,6 +372,7 @@ export default function App() {
       { id: 'exp', group: 'Board', label: 'Export board as JSON', icon: ic(<Download size={15} />), run: exportJson },
       { id: 'imp', group: 'Board', label: 'Import board from JSON', icon: ic(<Upload size={15} />), run: importJson },
       { id: 'reset', group: 'Board', label: 'Reset to demo board', icon: ic(<RotateCcw size={15} />), run: () => replaceBoard(seedBoard(), 'Demo board restored') },
+      { id: 'logout', group: 'Account', label: 'Log out', icon: ic(<LogOut size={15} />), run: logOut },
       ...PRIORITIES.map((p) => ({ id: 'f-' + p.id, group: 'Filter', label: `Filter: ${p.label} priority`, icon: ic(<Filter size={15} />), run: () => { setPrios([p.id]); setShowFilters(true) } })),
       { id: 'f-clear', group: 'Filter', label: 'Clear all filters', icon: ic(<X size={15} />), run: clearFilters },
     ]
@@ -390,6 +396,12 @@ export default function App() {
           <div className="banner" role="alert">
             Changes aren’t being saved — browser storage is full or blocked.
             <button onClick={exportJson}>Export board</button>
+          </div>
+        )}
+        {syncFailed && !saveFailed && (
+          <div className="banner" role="status">
+            Can’t reach the cloud. Changes are saved on this device and will upload automatically.
+            <button onClick={() => void syncNow()}>Retry now</button>
           </div>
         )}
         <h1 className="sr-only">{board.title || 'Untitled board'}</h1>
@@ -416,9 +428,6 @@ export default function App() {
             <button className={`btn ${showFilters || filtering ? 'active' : ''}`} onClick={() => setShowFilters((v) => !v)} aria-label={filtering ? 'Filter (active)' : 'Filter'} aria-expanded={showFilters}>
               <Filter size={15} /><span className="lbl">Filter</span>{filtering && <span className="dot" />}
             </button>
-            <div className="team">{TEAM.map((m) => (
-              <button key={m.id} aria-pressed={who === m.id} aria-label={`Filter by ${m.name}`} className={who === m.id ? 'on' : ''} onClick={() => setWho(who === m.id ? null : m.id)} title={`Filter by ${m.name}`}><Avatar id={m.id} size={28} /></button>
-            ))}</div>
             <span className="vr" />
             <button className="icon-btn" disabled={!canUndo} onClick={() => dispatch({ t: 'undo' })} aria-label="Undo" title={`Undo (${MOD}+Z)`}><Undo2 size={17} /></button>
             <button className="icon-btn" disabled={!canRedo} onClick={() => dispatch({ t: 'redo' })} aria-label="Redo" title="Redo" data-hide-sm><Redo2 size={17} /></button>
@@ -448,12 +457,6 @@ export default function App() {
                 {Object.entries(LABELS).map(([l, c]) => (
                   <button key={l} aria-pressed={label === l} className={`fchip ${label === l ? 'on' : ''}`} style={{ '--c': c } as React.CSSProperties} onClick={() => setLabel(label === l ? null : l)}><i />{l}</button>
                 ))}
-                <span className="people-filter">
-                  <span className="fl">Person</span>
-                  {TEAM.map((m) => (
-                    <button key={m.id} aria-pressed={who === m.id} className={`fchip ${who === m.id ? 'on' : ''}`} style={{ '--c': m.from } as React.CSSProperties} onClick={() => setWho(who === m.id ? null : m.id)}><i />{m.name}</button>
-                  ))}
-                </span>
                 {filtering && <button className="btn ghost sm" onClick={clearFilters}><X size={13} />Clear</button>}
               </div>
             </motion.div>
@@ -523,6 +526,7 @@ export default function App() {
       <AnimatePresence>{palette && <Palette cmds={cmds} onClose={() => setPalette(false)} />}</AnimatePresence>
       <AnimatePresence>{help && <Shortcuts onClose={() => setHelp(false)} />}</AnimatePresence>
       </Suspense>
+      {conflict && <ConflictDialog local={board} remote={conflict} onKeep={resolveConflict} />}
       <div className="sr-only" role="status" aria-live="assertive">{live}</div>
 
       <div className="toasts" role="status" aria-live="polite">

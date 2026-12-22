@@ -4,7 +4,6 @@ import { CSS } from '@dnd-kit/utilities'
 import { motion } from 'motion/react'
 import { AlignLeft, CalendarDays, Check, CheckSquare, Flame, ArrowUp, Equal, ArrowDown, Trash2 } from 'lucide-react'
 import { LABELS, PRIORITIES, type Card, type Priority } from '../types'
-import { AvatarStack } from '../ui'
 import { dueInfo } from '../utils'
 
 const PIcon: Record<Priority, typeof Flame> = { urgent: Flame, high: ArrowUp, medium: Equal, low: ArrowDown }
@@ -53,8 +52,6 @@ export const CardView = memo(function CardView({ card, done, dim, overlay, place
       <div className="card-meta">
         {due && <span className={`due due-${due.tone}`}><CalendarDays size={12} />{due.label}</span>}
         {total > 0 && <span className="sub"><CheckSquare size={12} />{doneCount}/{total}</span>}
-        <span className="grow" />
-        <AvatarStack ids={card.assignees} size={22} />
       </div>
       {onDelete && !overlay && (
         <button

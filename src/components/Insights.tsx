@@ -1,8 +1,8 @@
 import { motion } from 'motion/react'
 import { AlertTriangle, CheckCircle2, Layers, X, Zap } from 'lucide-react'
-import { PRIORITIES, TEAM, type Board } from '../types'
+import { PRIORITIES, type Board } from '../types'
 import { useState } from 'react'
-import { Avatar, CountUp } from '../ui'
+import { CountUp } from '../ui'
 import { dueInfo } from '../utils'
 
 export default function Insights({ board, onClose }: { board: Board; onClose: () => void }) {
@@ -63,14 +63,6 @@ export default function Insights({ board, onClose }: { board: Board; onClose: ()
         })}
       </div>
       <div className="legend">{PRIORITIES.map((p) => <span key={p.id}><i style={{ background: p.color }} />{p.label} {open.filter((c) => c.priority === p.id).length}</span>)}</div>
-
-      <h3>Workload</h3>
-      <div className="workload">
-        {TEAM.map((m) => {
-          const n = open.filter((c) => c.assignees.includes(m.id)).length
-          return <div key={m.id}><Avatar id={m.id} size={30} /><span>{m.name.split(' ')[0]}</span><div className="dots">{Array.from({ length: n }).map((_, i) => <motion.i key={i} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.2 + i * 0.05, type: 'spring' }} />)}</div></div>
-        })}
-      </div>
     </motion.aside>
   )
 }

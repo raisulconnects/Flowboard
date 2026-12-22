@@ -1,6 +1,6 @@
 # Flowboard
 
-A fast, polished Kanban board that runs entirely in your browser. No account, no server: your board is saved on your device and can be exported as JSON at any time.
+A fast, polished Kanban board that opens instantly from your browser and syncs to your own Supabase project. Log in to reach your board from any device, keep working offline, and export it as JSON at any time.
 
 Built with React 19, TypeScript and Vite. Drag-and-drop uses [`@dnd-kit`](https://dndkit.com), animation uses [`motion`](https://motion.dev), icons come from `lucide-react`.
 
@@ -32,15 +32,15 @@ npm run dev          # http://localhost:5173
 - Sort a column by priority from its menu.
 
 **Cards**
-- Title, description, priority, labels, assignees, due date and subtasks with progress.
+- Title, description, priority, labels, due date and subtasks with progress.
 - Due dates show as overdue, soon or done. Quick-add with `Enter`; detailed editing in the card dialog.
 
 **Finding things**
-- Search, plus filters by priority, label and person. Non-matching cards are dimmed so the layout never jumps; press `Enter` in the search box (or **Next match**) to scroll through the matches.
+- Search, plus filters by priority and label. Non-matching cards are dimmed so the layout never jumps; press `Enter` in the search box (or **Next match**) to scroll through the matches.
 - Command palette (`Ctrl/⌘ K`) runs actions, applies filters and jumps to any card.
 
 **Insights**
-- Completion ring, overdue and shipped-this-week counters, cards per column, open work by priority and per-person workload.
+- Completion ring, overdue and shipped-this-week counters, cards per column and open work by priority.
 
 **Safety net**
 - Undo/redo for moves, edits and deletes (with an Undo button on delete toasts).
@@ -73,10 +73,13 @@ Press `?` in the app to see this list.
 
 ## Data and reliability
 
-- Everything is stored in `localStorage` under `flowboard.v1`. Clearing site data deletes the board, so use **Export board as JSON** (command palette) for backups.
+- The board lives in the Supabase table `boards` (one row per user, protected by row-level security). `localStorage` keeps a copy under `flowboard.v1`, so the app opens at once and works offline; edits upload when the connection returns.
+- The first login uploads the board already in this browser. If a device and the cloud both changed, the app asks which version to keep.
+- **Log out** (command palette) removes the local copy, and refuses while changes are still waiting to upload.
+- To use another Supabase project, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` (publishable key only) in `.env.local`.
 - Saved data and imported files are validated and repaired on load (`src/storage.ts`). Corrupt data falls back to the demo board instead of crashing; imports over 5 MB are rejected.
 - Saves are debounced and flushed when the tab is hidden or closed. A banner appears if the browser refuses to store data.
-- A render crash shows a recovery screen with Reload, Download backup and Reset data.
+- A render crash shows a recovery screen with Reload, Download backup and Reload from cloud.
 - The card dialog, command palette, insights, shortcut sheet and confetti are code-split and load on demand. A skeleton shows while the app and these panels load.
 - Animation respects the system "reduce motion" setting.
 
@@ -87,8 +90,10 @@ src/
   App.tsx               Board shell: drag-and-drop, filters, shortcuts, toasts
   store.ts              Reducer, undo/redo history, persistence hook
   storage.ts            Load/save, validation and repair of untrusted data
-  types.ts, seed.ts     Data model, labels, team, demo board
-  utils.ts, ui.tsx      Helpers (due dates, click-outside), avatars, count-up
+  sync.ts, useSync.ts   Cloud sync rules (versions, conflicts) and when they run
+  remote.ts, supabase.ts  Supabase queries and client
+  types.ts, seed.ts     Data model, labels, demo board
+  utils.ts, ui.tsx      Helpers (due dates, click-outside), count-up
   components/
     Column.tsx          Column, header menu, quick-add composer
     Card.tsx            Card view and its sortable wrapper
@@ -96,6 +101,8 @@ src/
     Palette.tsx         Command palette
     Insights.tsx        Insights panel
     Shortcuts.tsx       Keyboard cheat sheet
+    AuthGate.tsx        Login screen and first load
+    ConflictDialog.tsx  Choose between device and cloud versions
     Skeletons.tsx       Loading placeholders
     ErrorBoundary.tsx   Crash recovery screen
   __tests__/            Reducer and validation tests
