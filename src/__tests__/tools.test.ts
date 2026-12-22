@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest'
+import { reducer, type State } from '../store'
+import { runTool, TOOLS } from '../ai/tools'
+import { systemPrompt } from '../ai/context'
+import type { Board, Card } from '../types'
+
+const card = (id: string, title: string, o: Partial<Card> = {}): Card => ({ id, title, description: '', priority: 'low', labels: [], subtasks: [], createdAt: 1, ...o })
+const board: Board = {
+  title: 't',
+  cards: { a: card('a', 'Fix login', { due: '2026-12-20' }), b: card('b', 'Write docs', { subtasks: [{ id: 's1', text: 'Draft', done: false }] }) },
+  columns: [{ id: 'todo', title: 'To Do', color: '#fff', cardIds: ['a', 'b'] }, { id: 'done', title: 'Done', color: '#0f0', cardIds: [], isDone: true }],
+}
+const run = (name: string, args: unknown, b = board) => {
+  const out = runTool(b, name, typeof args === 'string' ? args : JSON.stringify(args))
+  const start: State = { board: b, past: [], future: [] }
+  return { ...out, state: reducer(start, { t: 'batch', actions: out.actions }) }
+}
+
+describe('AI tools', () => {
+  it('creates cards with all fields', () => {
+    const r = run('create_cards', { cards: [{ title: 'New', column_id: 'todo', priority: 'high', labels: ['Bug'], due: '2027-01-02', subtasks: ['One'] }] })
+    const c = r.state.board.cards[r.state.board.columns[0].cardIds[2]]
+    expect(c).toMatchObject({ title: 'New', priority: 'high', labels: ['Bug'], due: '2027-01-02', subtasks: [{ text: 'One', done: false }] })
+    expect(r.summary).toBe('Created “New”')
+  })
+  it('makes many changes one undo step', () => {
+    const r = run('move_cards', { ids: ['a', 'b'], column_id: 'done' })
+    expect(r.state.board.columns[1].cardIds).toEqual(['a', 'b'])
+    expect(r.state.board.cards.a.completedAt).toBeTypeOf('number')
+    expect(r.state.past).toHaveLength(1)
+    expect(reducer(r.state, { t: 'undo' }).board).toEqual(board)
+  })
+  it('does the valid part and reports invented ids', () => {
+    const r = run('move_cards', { ids: ['a', 'ghost'], column_id: 'done' })
+    expect(r.state.board.columns[1].cardIds).toEqual(['a'])
+    expect(r.result).toMatchObject({ ok: true, errors: ['No card with id "ghost"'] })
+  })
+  it('edits fields and subtasks, and builds repeated updates on each other', () => {
+    const r = run('update_cards', { updates: [
+      { id: 'a', due: '' }, { id: 'b', set_subtasks: [{ id: 's1', done: true }] }, { id: 'b', add_subtasks: ['Publish'] },
+    ] })
+    expect(r.state.board.cards.a.due).toBeUndefined()
+    expect(r.state.board.cards.b.subtasks).toMatchObject([{ text: 'Draft', done: true }, { text: 'Publish', done: false }])
+    expect(r.summary).toBe('Updated 2 cards')
+  })
+  it('never saves bad values', () => {
+    const r = run('update_cards', { updates: [{ id: 'a', priority: 'mega', due: '2026-02-31', labels: ['Nope'], title: ' ' }] })
+    expect(r.result.ok).toBe(false)
+    expect(r.result.errors).toHaveLength(4)
+    expect(r.state.board).toBe(board)
+  })
+  it('survives broken calls', () => {
+    for (const [n, a] of [['move_cards', '{"ids":'], ['move_cards', '[]'], ['nope', '{}'], ['delete_cards', '{}'], ['create_cards', '{"cards":[null]}'], ['delete_cards', '{"ids":["__proto__"]}']]) {
+      const r = run(n, a)
+      expect(r.result.ok).toBe(false)
+      expect(r.actions).toEqual([])
+    }
+  })
+  it('skips cards that vanished while the AI was working', () => {
+    const { actions } = runTool(board, 'update_cards', JSON.stringify({ updates: [{ id: 'a', title: 'X' }] }))
+    const gone = reducer({ board, past: [], future: [] }, { t: 'deleteCard', id: 'a' })
+    expect(reducer(gone, { t: 'batch', actions }).board.cards).not.toHaveProperty('a')
+  })
+  it('tells the model the date, the labels and real ids', () => {
+    const p = systemPrompt(board, new Date(2026, 11, 22))
+    expect(p).toContain('Tuesday, 2026-12-22')
+    expect(p).toContain('"id":"a","title":"Fix login"')
+    expect(TOOLS.map((t) => t.function.name)).toContain('move_cards')
+  })
+})

@@ -13,12 +13,13 @@ export type Action =
   | { t: 'deleteCard'; id: string }
   | { t: 'moveCard'; id: string; to: string; index: number; live?: boolean }
   | { t: 'moveColumn'; from: number; to: number }
-  | { t: 'addColumn'; title: string }
+  | { t: 'addColumn'; title: string; id?: string }
   | { t: 'updateColumn'; id: string; patch: Partial<Column> }
   | { t: 'deleteColumn'; id: string }
   | { t: 'sortColumn'; id: string }
   | { t: 'clearDone' }
   | { t: 'rename'; title: string }
+  | { t: 'batch'; actions: Action[] } // everything from one AI message: a single undo step
   | { t: 'commit'; snapshot: Board } // push a pre-drag snapshot onto history
   | { t: 'replace'; board: Board }
   | { t: 'restore'; board: Board }
@@ -27,9 +28,11 @@ export type Action =
 
 const findCol = (b: Board, cardId: string) => b.columns.find((c) => c.cardIds.includes(cardId))
 
-function apply(b: Board, a: Action): Board {
+export function apply(b: Board, a: Action): Board {
   switch (a.t) {
+    case 'batch': return a.actions.reduce(apply, b)
     case 'addCard': {
+      if (!b.columns.some((c) => c.id === a.col)) return b
       const card: Card = {
         id: uid(), title: a.title, description: '', priority: 'medium', labels: [],
         subtasks: [], createdAt: Date.now(), ...a.patch,
@@ -40,6 +43,7 @@ function apply(b: Board, a: Action): Board {
       }
     }
     case 'updateCard':
+      if (!b.cards[a.id]) return b
       return { ...b, cards: { ...b.cards, [a.id]: { ...b.cards[a.id], ...a.patch } } }
     case 'deleteCard': {
       const cards = { ...b.cards }; delete cards[a.id]
@@ -66,7 +70,7 @@ function apply(b: Board, a: Action): Board {
       return { ...b, columns: cols }
     }
     case 'addColumn':
-      return { ...b, columns: [...b.columns, { id: uid(), title: a.title, color: ['#ec4899', '#3b82f6', '#8b5cf6', '#f59e0b'][b.columns.length % 4], cardIds: [] }] }
+      return { ...b, columns: [...b.columns, { id: a.id ?? uid(), title: a.title, color: ['#ec4899', '#3b82f6', '#8b5cf6', '#f59e0b'][b.columns.length % 4], cardIds: [] }] }
     case 'updateColumn': {
       let cols = b.columns.map((c) => (c.id === a.id ? { ...c, ...a.patch } : c))
       if (a.patch.isDone) cols = cols.map((c) => (c.id === a.id ? c : { ...c, isDone: false }))
