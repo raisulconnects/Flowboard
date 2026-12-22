@@ -7,6 +7,7 @@ import type { Board } from './types'
 /** Uploads local edits and picks up changes from other devices. */
 export function useSync(user: string, onLoad: (b: Board) => void, busy: () => boolean) {
   const [failed, setFailed] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [conflict, setConflict] = useState<RemoteBoard | null>(null)
   const running = useRef<Promise<boolean> | null>(null)
   const paused = useRef(false)
@@ -31,23 +32,25 @@ export function useSync(user: string, onLoad: (b: Board) => void, busy: () => bo
         console.warn('Flowboard sync failed:', e)
         setFailed(true)
         return false
-      } finally { running.current = null }
+      } finally { running.current = null; setSaving(false) }
     })()
     running.current = job
     return job
   }, [user, onLoad, busy])
 
-  const schedule = useCallback(() => {
+  const later = useCallback(() => {
     clearTimeout(timer.current)
     timer.current = window.setTimeout(run, 800)
   }, [run])
+  /** Call after saving an edit on this device. */
+  const schedule = useCallback(() => { if (!paused.current) setSaving(true); later() }, [later])
 
   const resolved = useCallback(() => { paused.current = false; setConflict(null) }, [])
 
   useEffect(() => {
     void run()
     const go = () => { void run() }
-    const onStorage = (e: StorageEvent) => { if (e.key === STORAGE_KEY) schedule() }
+    const onStorage = (e: StorageEvent) => { if (e.key === STORAGE_KEY) later() }
     const poll = setInterval(() => { if (document.visibilityState === 'visible') go() }, 30_000)
     window.addEventListener('online', go)
     window.addEventListener('storage', onStorage)
@@ -58,7 +61,7 @@ export function useSync(user: string, onLoad: (b: Board) => void, busy: () => bo
       window.removeEventListener('storage', onStorage)
       document.removeEventListener('visibilitychange', go)
     }
-  }, [run, schedule])
+  }, [run, later])
 
-  return { failed, conflict, run, schedule, resolved }
+  return { failed, saving, conflict, run, schedule, resolved }
 }

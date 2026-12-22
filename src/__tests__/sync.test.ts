@@ -9,7 +9,7 @@ globalThis.localStorage = {
   removeItem: (k: string) => { store.delete(k) },
 } as Storage
 
-const mk = (title: string): Board => ({ title, cards: {}, columns: [{ id: 'c', title: 'C', color: '#fff', cardIds: [] }] })
+const mk = (title: string): Board => ({ title, labels: [], cards: {}, columns: [{ id: 'c', title: 'C', color: '#fff', cardIds: [] }] })
 const row = (board: Board, version: number): Row => ({ data: board, version, updated_at: '2026-01-01T00:00:00Z' })
 
 let cloud: Row | null

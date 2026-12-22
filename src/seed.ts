@@ -1,4 +1,4 @@
-import type { Board, Card, Priority } from './types'
+import { DEFAULT_LABELS, type Board, type Card, type Label, type Priority } from './types'
 import { newId } from './storage'
 
 export const uid = newId
@@ -55,10 +55,16 @@ export function seedBoard(): Board {
   ]
   return {
     title: 'Product Launch',
+    labels: DEFAULT_LABELS,
     cards,
     columns: groups.map((g, i) => ({
       id: uid(), title: meta[i][0], color: meta[i][1], cardIds: g.map((c) => c.id),
       isDone: i === 4, wip: i === 2 ? 4 : undefined,
     })),
   }
+}
+
+export function emptyBoard(labels: Label[]): Board {
+  const col = (title: string, color: string) => ({ id: uid(), title, color, cardIds: [] })
+  return { title: 'My Board', labels, cards: {}, columns: [col('To Do', '#6b8afd'), col('In Progress', '#f59e0b'), { ...col('Done', '#10b981'), isDone: true }] }
 }

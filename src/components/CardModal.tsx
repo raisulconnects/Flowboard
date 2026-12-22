@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { motion, useDragControls } from 'motion/react'
-import { CalendarDays, Plus, Trash2, X, Tag, Flag, ListChecks, AlignLeft, Columns3 } from 'lucide-react'
-import { LABELS, PRIORITIES, type Board } from '../types'
+import { CalendarDays, Plus, Pencil, Trash2, X, Tag, Flag, ListChecks, AlignLeft, Columns3 } from 'lucide-react'
+import { PRIORITIES, type Board } from '../types'
 import type { Action } from '../store'
 import { uid } from '../seed'
 import { useFocusTrap } from '../utils'
 
-interface Props { board: Board; id: string; dispatch: (a: Action) => void; onClose: () => void; onDelete: (id: string) => void }
+interface Props { board: Board; id: string; dispatch: (a: Action) => void; onClose: () => void; onDelete: (id: string) => void; onEditLabels: () => void }
 
-export default function CardModal({ board, id, dispatch, onClose, onDelete }: Props) {
+export default function CardModal({ board, id, dispatch, onClose, onDelete, onEditLabels }: Props) {
   const sheet = useState(() => matchMedia('(max-width: 700px)').matches)[0]
   const controls = useDragControls()
   const overlay = useRef<HTMLDivElement>(null)
@@ -99,9 +99,10 @@ export default function CardModal({ board, id, dispatch, onClose, onDelete }: Pr
 
             <h4 id="f-labels"><Tag size={14} />Labels</h4>
             <div className="chips" role="group" aria-labelledby="f-labels">
-              {Object.entries(LABELS).map(([l, c]) => (
+              {board.labels.map(({ name: l, color: c }) => (
                 <button key={l} aria-pressed={card.labels.includes(l)} className={`chip pick ${card.labels.includes(l) ? 'on' : ''}`} style={{ '--c': c } as CSSProperties} onClick={() => up({ labels: toggle(card.labels, l) })}>{l}</button>
               ))}
+              <button className="chip-edit" onClick={onEditLabels}><Pencil size={12} />Edit labels</button>
             </div>
 
             <h4 id="f-due"><CalendarDays size={14} />Due date</h4>

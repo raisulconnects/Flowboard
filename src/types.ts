@@ -23,8 +23,12 @@ export interface Column {
   wip?: number
 }
 
+export interface Label { name: string; color: string }
+
 export interface Board {
   title: string
+  /** Cards refer to labels by name, so names are unique (ignoring case). */
+  labels: Label[]
   columns: Column[]
   cards: Record<string, Card>
 }
@@ -36,13 +40,13 @@ export const PRIORITIES: { id: Priority; label: string; color: string }[] = [
   { id: 'urgent', label: 'Urgent', color: '#ef4444' },
 ]
 
-export const LABELS: Record<string, string> = {
-  Design: '#ec4899',
-  Frontend: '#6b8afd',
-  Backend: '#06b6d4',
-  Bug: '#ef4444',
-  Research: '#f59e0b',
-  Marketing: '#10b981',
-}
+export const DEFAULT_LABELS: Label[] = [
+  { name: 'Design', color: '#ec4899' },
+  { name: 'Frontend', color: '#6b8afd' },
+  { name: 'Backend', color: '#06b6d4' },
+  { name: 'Bug', color: '#ef4444' },
+  { name: 'Research', color: '#f59e0b' },
+  { name: 'Marketing', color: '#10b981' },
+]
 
 export const COLUMN_COLORS = ['#6b8afd', '#06b6d4', '#f59e0b', '#10b981', '#ec4899', '#3b82f6', '#ef4444', '#64748b']

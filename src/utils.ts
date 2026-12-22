@@ -21,6 +21,8 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>) {
     const h = (e: KeyboardEvent) => {
       const root = ref.current
       if (e.key !== 'Tab' || !root) return
+      const top = [...document.querySelectorAll('[aria-modal=true]')].at(-1)
+      if (top && !root.contains(top)) return // another dialog is open on top of this one
       const els = [...root.querySelectorAll<HTMLElement>('button, input, textarea, select, a[href]')]
         .filter((el) => !el.hasAttribute('disabled') && el.getClientRects().length > 0)
       if (!els.length) return

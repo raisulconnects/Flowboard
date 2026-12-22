@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { reducer, type State } from '../store'
-import { runTool, TOOLS } from '../ai/tools'
+import { runTool, toolsFor } from '../ai/tools'
 import { systemPrompt } from '../ai/context'
 import type { Board, Card } from '../types'
 
 const card = (id: string, title: string, o: Partial<Card> = {}): Card => ({ id, title, description: '', priority: 'low', labels: [], subtasks: [], createdAt: 1, ...o })
 const board: Board = {
-  title: 't',
+  title: 't', labels: [{ name: 'Bug', color: '#ef4444' }],
   cards: { a: card('a', 'Fix login', { due: '2026-12-20' }), b: card('b', 'Write docs', { subtasks: [{ id: 's1', text: 'Draft', done: false }] }) },
   columns: [{ id: 'todo', title: 'To Do', color: '#fff', cardIds: ['a', 'b'] }, { id: 'done', title: 'Done', color: '#0f0', cardIds: [], isDone: true }],
 }
@@ -65,6 +65,6 @@ describe('AI tools', () => {
     const p = systemPrompt(board, new Date(2026, 11, 22))
     expect(p).toContain('Tuesday, 2026-12-22')
     expect(p).toContain('"id":"a","title":"Fix login"')
-    expect(TOOLS.map((t) => t.function.name)).toContain('move_cards')
+    expect(toolsFor(board).map((t) => t.function.name)).toContain('move_cards')
   })
 })

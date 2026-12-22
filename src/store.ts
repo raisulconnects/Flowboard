@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
-import type { Board, Card, Column } from './types'
+import type { Board, Card, Column, Label } from './types'
 import { seedBoard, uid } from './seed'
 import { STORAGE_KEY, loadBoard, sanitizeBoard } from './storage'
 import { saveEdit, writeMeta } from './sync'
@@ -19,6 +19,9 @@ export type Action =
   | { t: 'deleteColumn'; id: string }
   | { t: 'sortColumn'; id: string }
   | { t: 'clearDone' }
+  | { t: 'addLabel'; label: Label }
+  | { t: 'updateLabel'; name: string; patch: Partial<Label> }
+  | { t: 'deleteLabel'; name: string }
   | { t: 'rename'; title: string }
   | { t: 'batch'; actions: Action[]; turn?: string } // batches from the same AI message share one undo step
   | { t: 'commit'; snapshot: Board } // push a pre-drag snapshot onto history
@@ -28,6 +31,10 @@ export type Action =
   | { t: 'undo' } | { t: 'redo' }
 
 const findCol = (b: Board, cardId: string) => b.columns.find((c) => c.cardIds.includes(cardId))
+
+const hasLabel = (b: Board, name: string, except?: string) => b.labels.some((l) => l.name !== except && l.name.toLowerCase() === name.toLowerCase())
+const mapLabels = (b: Board, fn: (labels: string[]) => string[], using: string) =>
+  Object.fromEntries(Object.entries(b.cards).map(([id, c]) => [id, c.labels.includes(using) ? { ...c, labels: fn(c.labels) } : c]))
 
 export function apply(b: Board, a: Action): Board {
   switch (a.t) {
@@ -97,6 +104,16 @@ export function apply(b: Board, a: Action): Board {
       const cards = { ...b.cards }; done.cardIds.forEach((i) => delete cards[i])
       return { ...b, cards, columns: b.columns.map((c) => (c.id === done.id ? { ...c, cardIds: [] } : c)) }
     }
+    case 'addLabel':
+      return hasLabel(b, a.label.name) ? b : { ...b, labels: [...b.labels, a.label] }
+    case 'updateLabel': {
+      const { name } = a.patch
+      if (!b.labels.some((l) => l.name === a.name) || (name !== undefined && hasLabel(b, name, a.name))) return b
+      const labels = b.labels.map((l) => (l.name === a.name ? { ...l, ...a.patch } : l))
+      return { ...b, labels, cards: name === undefined ? b.cards : mapLabels(b, (x) => x.map((l) => (l === a.name ? name : l)), a.name) }
+    }
+    case 'deleteLabel':
+      return { ...b, labels: b.labels.filter((l) => l.name !== a.name), cards: mapLabels(b, (x) => x.filter((l) => l !== a.name), a.name) }
     case 'rename': return { ...b, title: a.title }
     default: return b
   }
@@ -138,7 +155,7 @@ export function useBoard(user: string) {
 
   const onLoad = useCallback((board: Board) => { external.current = board; dispatch({ t: 'load', board }) }, [])
   const busy = useCallback(() => pending.current || document.body.classList.contains('dragging'), [])
-  const { failed: syncFailed, conflict, run, schedule, resolved } = useSync(user, onLoad, busy)
+  const { failed: syncFailed, saving, conflict, run, schedule, resolved } = useSync(user, onLoad, busy)
 
   const flush = useCallback(() => {
     if (!pending.current) return
@@ -191,6 +208,6 @@ export function useBoard(user: string) {
 
   return {
     board: state.board, dispatch, undoTarget: state.past.at(-1), canUndo: state.past.length > 0, canRedo: state.future.length > 0,
-    saveFailed, syncFailed, conflict, resolveConflict, syncNow,
+    saveFailed, syncFailed, saving, conflict, resolveConflict, syncNow,
   }
 }

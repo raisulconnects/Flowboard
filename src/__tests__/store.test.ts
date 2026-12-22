@@ -5,6 +5,7 @@ import type { Board } from '../types'
 
 const mkBoard = (): Board => ({
   title: 't',
+  labels: [{ name: 'Bug', color: '#ef4444' }],
   cards: {
     a: { id: 'a', title: 'A', description: '', priority: 'low', labels: [], subtasks: [], createdAt: 1 },
     b: { id: 'b', title: 'B', description: '', priority: 'urgent', labels: [], subtasks: [], createdAt: 2 },
@@ -58,6 +59,23 @@ describe('reducer', () => {
     expect(s.board.columns.filter((c) => c.isDone).map((c) => c.id)).toEqual(['todo'])
   })
 
+  it('renames, recolors and deletes labels on every card, as one undo step each', () => {
+    const start = reducer(init(), { t: 'updateCard', id: 'a', patch: { labels: ['Bug'] } })
+    const renamed = reducer(start, { t: 'updateLabel', name: 'Bug', patch: { name: 'Problem', color: '#000000' } })
+    expect(renamed.board.labels).toEqual([{ name: 'Problem', color: '#000000' }])
+    expect(renamed.board.cards.a.labels).toEqual(['Problem'])
+    const gone = reducer(renamed, { t: 'deleteLabel', name: 'Problem' })
+    expect(gone.board.labels).toEqual([]); expect(gone.board.cards.a.labels).toEqual([])
+    expect(reducer(gone, { t: 'undo' }).board).toEqual(renamed.board)
+  })
+
+  it('refuses two labels with the same name', () => {
+    const s = reducer(init(), { t: 'addLabel', label: { name: 'Home', color: '#111111' } })
+    expect(s.board.labels).toHaveLength(2)
+    expect(reducer(s, { t: 'addLabel', label: { name: 'HOME', color: '#111111' } }).board).toBe(s.board)
+    expect(reducer(s, { t: 'updateLabel', name: 'Home', patch: { name: 'bug' } }).board).toBe(s.board)
+  })
+
   it('sorts a column by priority', () => {
     const s = reducer(init(), { t: 'sortColumn', id: 'todo' })
     expect(s.board.columns[0].cardIds).toEqual(['b', 'a'])
@@ -71,6 +89,14 @@ describe('sanitizeBoard', () => {
   it('loads old boards and drops their assignees', () => {
     const old = { ...mkBoard(), cards: { a: { title: 'A', assignees: ['ava'] } } }
     expect(sanitizeBoard(old)?.cards.a).not.toHaveProperty('assignees')
+  })
+  it('gives old boards the original labels and keeps unknown ones that cards use', () => {
+    const { labels: _, ...old } = mkBoard()
+    const b = sanitizeBoard({ ...old, cards: { ...old.cards, a: { title: 'A', labels: ['bug', 'Custom'] } } })!
+    expect(b.labels.map((l) => l.name)).toEqual(['Design', 'Frontend', 'Backend', 'Bug', 'Research', 'Marketing', 'Custom'])
+    expect(b.cards.a.labels).toEqual(['Bug', 'Custom'])
+    expect(sanitizeBoard(b)).toEqual(b)
+    expect(sanitizeBoard({ ...mkBoard(), labels: [] })?.labels).toEqual([])
   })
   it('rejects garbage', () => {
     expect(sanitizeBoard(null)).toBeNull()

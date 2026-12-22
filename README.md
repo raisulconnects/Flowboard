@@ -32,6 +32,7 @@ npm run dev          # http://localhost:5173
 - Sort a column by priority from its menu.
 
 **Cards**
+- Your own labels: add, rename, recolor and delete them from the account menu, the filter bar or a card.
 - Title, description, priority, labels, due date and subtasks with progress.
 - Due dates show as overdue, soon or done. Quick-add with `Enter`; detailed editing in the card dialog.
 
@@ -47,6 +48,8 @@ npm run dev          # http://localhost:5173
 
 **Safety net**
 - Undo/redo for moves, edits and deletes (with an Undo button on delete toasts).
+- A “Saved” / “Saving…” / “Not synced” indicator under the board name.
+- The account menu (top right) holds the theme, labels, import/export, a fresh empty board and log out.
 - JSON import/export, light and dark themes (follows your system by default), and sync between open tabs.
 
 ## Keyboard
@@ -79,7 +82,7 @@ Press `?` in the app to see this list.
 
 - The board lives in the Supabase table `boards` (one row per user, protected by row-level security). `localStorage` keeps a copy under `flowboard.v1`, so the app opens at once and works offline; edits upload when the connection returns.
 - The first login uploads the board already in this browser. If a device and the cloud both changed, the app asks which version to keep.
-- **Log out** (command palette) removes the local copy, and refuses while changes are still waiting to upload.
+- **Log out** (account menu) removes the local copy, and refuses while changes are still waiting to upload.
 - The OpenRouter key and chosen model stay in `localStorage` under `flowboard.ai`. They are never uploaded or exported, and logging out removes them. Messages and card text go to the chosen model. The chat itself is kept only until reload.
 - To use another Supabase project, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` (publishable key only) in `.env.local`.
 - Saved data and imported files are validated and repaired on load (`src/storage.ts`). Corrupt data falls back to the demo board instead of crashing; imports over 5 MB are rejected.
@@ -112,6 +115,8 @@ src/
     Insights.tsx        Insights panel
     Shortcuts.tsx       Keyboard cheat sheet
     Chat.tsx            Assistant panel (full screen on phones)
+    LabelsDialog.tsx    Label editor
+    AccountMenu.tsx     Theme, labels, import/export, log out
     AuthGate.tsx        Login screen and first load
     ConflictDialog.tsx  Choose between device and cloud versions
     Skeletons.tsx       Loading placeholders

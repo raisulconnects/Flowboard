@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { isAuthRetryableFetchError } from '@supabase/supabase-js'
-import { LayoutGrid } from 'lucide-react'
+import { Eye, EyeOff, LayoutGrid } from 'lucide-react'
 import { AUTH_KEY, supabase } from '../supabase'
 import { loadBoard } from '../storage'
 import { cachedUser, clearLocal, sync } from '../sync'
@@ -73,6 +73,7 @@ const Splash = () => <div className="crash" role="status"><p>Loading your boardâ
 function Login() {
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
+  const [show, setShow] = useState(false)
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -96,7 +97,11 @@ function Login() {
         <div className="logo"><LayoutGrid size={18} strokeWidth={2.2} /></div>
         <h1>Log in to Flowboard</h1>
         <label>Email<input name="email" type="email" autoComplete="username" required autoFocus /></label>
-        <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
+        <div className="pw">
+          <label htmlFor="pw">Password</label>
+          <input id="pw" name="password" type={show ? 'text' : 'password'} autoComplete="current-password" autoCapitalize="none" spellCheck={false} required />
+          <button type="button" className="icon-btn" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'} title={show ? 'Hide password' : 'Show password'}>{show ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+        </div>
         <p className="login-error" role="alert">{error}</p>
         <button className="btn primary" disabled={pending}>{pending ? 'Logging inâ€¦' : 'Log in'}</button>
       </form>

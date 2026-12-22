@@ -2,7 +2,7 @@ import type { Board } from '../types'
 import { apply, type Action } from '../store'
 import { systemPrompt } from './context'
 import { ChatError, streamChat, type ChatRequest, type Message, type Reply } from './openrouter'
-import { NEEDS_CONFIRM, runTool, TOOLS } from './tools'
+import { NEEDS_CONFIRM, runTool, toolsFor } from './tools'
 
 /** A confused model could call tools forever; each round costs one of the daily requests. */
 const MAX_ROUNDS = 6
@@ -54,7 +54,7 @@ export async function runAgent(o: AgentOptions): Promise<AgentResult> {
       o.onRound?.(round)
       partial = ''
       const reply = await send({
-        key: o.key, model: o.model, tools: TOOLS, signal: o.signal,
+        key: o.key, model: o.model, tools: toolsFor(o.getBoard()), signal: o.signal,
         messages: [{ role: 'system', content: systemPrompt(o.getBoard()) }, ...history], // rebuilt each round: the board may have changed
         onText: (d) => { partial += d; o.onText(d) },
       })

@@ -1,16 +1,19 @@
-import { LABELS, PRIORITIES, type Board, type Card, type Priority } from '../types'
+import { PRIORITIES, type Board, type Card, type Priority } from '../types'
 import { apply, type Action } from '../store'
 import { uid } from '../seed'
 
 // ---------- 1. The menu: what we tell the model it can call ----------
 
 const priority = { type: 'string', enum: PRIORITIES.map((p) => p.id) }
-const labels = { type: 'array', items: { type: 'string', enum: Object.keys(LABELS) } }
 const strings = { type: 'array', items: { type: 'string' } }
 const obj = (properties: Record<string, unknown>, required: string[]) => ({ type: 'object', properties, required, additionalProperties: false })
 const tool = (name: string, description: string, parameters: object) => ({ type: 'function' as const, function: { name, description, parameters } })
 
-export const TOOLS = [
+/** Built per request, because the label names come from the user's own list. */
+export const toolsFor = (board: Board) => {
+  const names = board.labels.map((l) => l.name)
+  const labels = { type: 'array', items: { type: 'string', ...(names.length ? { enum: names } : {}) } }
+  return [
   tool('create_cards', 'Create one or more cards.', obj({
     cards: {
       type: 'array', items: obj({
@@ -35,7 +38,8 @@ export const TOOLS = [
   tool('create_column', 'Add a column at the right end of the board.', obj({ title: { type: 'string' } }, ['title'])),
   tool('rename_column', 'Rename a column.', obj({ id: { type: 'string' }, title: { type: 'string' } }, ['id', 'title'])),
   tool('delete_column', 'Delete a column and every card in it. The app asks the user to confirm.', obj({ id: { type: 'string' } }, ['id'])),
-]
+  ]
+}
 
 /** These wait for a click from the user, whatever the model says. */
 export const NEEDS_CONFIRM = new Set(['delete_cards', 'delete_column'])
@@ -62,7 +66,7 @@ function isDate(v: string) {
 }
 
 /** Reads the fields that create and update share. Bad values are reported, never saved. */
-function readFields(raw: Obj, where: string, errors: string[]): Partial<Card> {
+function readFields(board: Board, raw: Obj, where: string, errors: string[]): Partial<Card> {
   const out: Partial<Card> = {}
   if (raw.title !== undefined) {
     const t = text(raw.title, 300)
@@ -75,7 +79,7 @@ function readFields(raw: Obj, where: string, errors: string[]): Partial<Card> {
     else errors.push(`${where}: unknown priority "${raw.priority}"`)
   }
   if (raw.labels !== undefined) {
-    const all = list(raw.labels), known = all.filter((l): l is string => typeof l === 'string' && Object.hasOwn(LABELS, l))
+    const all = list(raw.labels), known = all.filter((l): l is string => board.labels.some((x) => x.name === l))
     if (known.length < all.length) errors.push(`${where}: some labels do not exist; labels were not changed`)
     else out.labels = [...new Set(known)]
   }
@@ -120,7 +124,7 @@ export function runTool(board: Board, name: string, args: string): ToolOutcome {
         if (!isObj(raw)) { errors.push(`${where} is not an object`); return }
         const col = column(raw.column_id)
         if (!col) { errors.push(`${where}: no column with id "${raw.column_id}"`); return }
-        const { title, ...fields } = readFields(raw, where, errors)
+        const { title, ...fields } = readFields(board, raw, where, errors)
         if (!title) { if (raw.title === undefined) errors.push(`${where}: title is missing`); return }
         const id = uid()
         actions.push({ t: 'addCard', col: col.id, title, patch: { ...fields, id, subtasks: newSubtasks(raw.subtasks), ...(col.isDone ? { completedAt: Date.now() } : {}) } })
@@ -136,7 +140,7 @@ export function runTool(board: Board, name: string, args: string): ToolOutcome {
         const [id] = cardIds([raw.id])
         if (!id) return
         const card = draft.cards[id]
-        const patch = readFields(raw, `"${card.title}"`, errors)
+        const patch = readFields(board, raw, `"${card.title}"`, errors)
         const added = newSubtasks(raw.add_subtasks)
         const ticks = new Map<unknown, boolean>()
         for (const s of list(raw.set_subtasks)) {

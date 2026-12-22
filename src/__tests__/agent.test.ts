@@ -6,7 +6,7 @@ import type { Board, Card } from '../types'
 
 const card = (id: string, title: string): Card => ({ id, title, description: '', priority: 'low', labels: [], subtasks: [], createdAt: 1 })
 const mk = (): Board => ({
-  title: 't', cards: { a: card('a', 'Fix login'), b: card('b', 'Docs') },
+  title: 't', labels: [], cards: { a: card('a', 'Fix login'), b: card('b', 'Docs') },
   columns: [{ id: 'todo', title: 'To Do', color: '#fff', cardIds: ['a', 'b'] }, { id: 'done', title: 'Done', color: '#0f0', cardIds: [], isDone: true }],
 })
 const call = (name: string, args: unknown, id = 'c1') => ({ id, type: 'function' as const, function: { name, arguments: JSON.stringify(args) } })

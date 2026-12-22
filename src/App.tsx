@@ -7,17 +7,19 @@ import {
 import { SortableContext, horizontalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import {
-  BarChart3, Keyboard, Download, Filter, LayoutGrid, Moon, Plus, RotateCcw, Redo2, Search, Sparkles, Sun, Trash2, Undo2, Upload, X, Columns3, Menu, PartyPopper, LogOut, MessageCircle,
+  BarChart3, Keyboard, Download, Filter, LayoutGrid, Moon, Plus, RotateCcw, Redo2, Search, Sparkles, Sun, Trash2, Undo2, Upload, X, Columns3, Menu, PartyPopper, Cloud, CloudOff, CloudUpload, FilePlus2, LogOut, Tags, MessageCircle,
 } from 'lucide-react'
 import { useBoard } from './store'
-import { LABELS, PRIORITIES, type Board, type Card, type Priority } from './types'
-import { seedBoard } from './seed'
+import { PRIORITIES, type Board, type Card, type Priority } from './types'
+import { emptyBoard, seedBoard } from './seed'
+import { LabelColors } from './labels'
 import { ColumnView } from './components/Column'
 import { CardView } from './components/Card'
 import type { Cmd } from './components/Palette'
 import { sanitizeBoard } from './storage'
 import { MOD } from './utils'
 import { ChatSession } from './ai/session'
+import { AccountMenu } from './components/AccountMenu'
 import { AskButton } from './components/AskButton'
 import { ConflictDialog } from './components/ConflictDialog'
 import { ModalSkeleton, PanelSkeleton } from './components/Skeletons'
@@ -27,6 +29,7 @@ const CardModal = lazy(() => import('./components/CardModal'))
 const Palette = lazy(() => import('./components/Palette'))
 const Insights = lazy(() => import('./components/Insights'))
 const Chat = lazy(() => import('./components/Chat'))
+const LabelsDialog = lazy(() => import('./components/LabelsDialog'))
 const Shortcuts = lazy(() => import('./components/Shortcuts'))
 
 const buzz = (p: number | number[]) => { try { navigator.vibrate?.(p) } catch { /* unsupported */ } }
@@ -60,7 +63,7 @@ const isTyping = () => {
 }
 
 export default function App({ user, signOut }: { user: string; signOut: () => Promise<void> }) {
-  const { board, dispatch, undoTarget, canUndo, canRedo, saveFailed, syncFailed, conflict, resolveConflict, syncNow } = useBoard(user)
+  const { board, dispatch, undoTarget, canUndo, canRedo, saveFailed, syncFailed, saving, conflict, resolveConflict, syncNow } = useBoard(user)
   const boardRef = useRef(board)
   useLayoutEffect(() => { boardRef.current = board })
 
@@ -72,7 +75,9 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
 
   const [q, setQ] = useState('')
   const [prios, setPrios] = useState<Priority[]>([])
-  const [label, setLabel] = useState<string | null>(null)
+  const [pickedLabel, setLabel] = useState<string | null>(null)
+  const label = board.labels.some((l) => l.name === pickedLabel) ? pickedLabel : null // it may have been renamed or deleted
+  const labelColors = useMemo(() => Object.fromEntries(board.labels.map((l) => [l.name, l.color])), [board.labels])
   const [showFilters, setShowFilters] = useState(false)
   const filtering = !!q.trim() || prios.length > 0 || !!label
   const matches = useCallback((c: Card) => {
@@ -88,6 +93,8 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
   const [palette, setPalette] = useState(false)
   const [insights, setInsights] = useState(false)
   const [help, setHelp] = useState(false)
+  const [editLabels, setEditLabels] = useState(false)
+  const closeLabels = useCallback(() => setEditLabels(false), [])
   const [chat, setChat] = useState(false)
   const [session] = useState(() => new ChatSession())
   useLayoutEffect(() => {
@@ -128,6 +135,10 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
     dispatch({ t: 'deleteColumn', id })
     if (c) toast(`Deleted column “${c.title}”`, { undo: before })
   }, [dispatch, toast])
+  const deleteLabel = (name: string) => {
+    const before = boardRef.current
+    dispatch({ t: 'deleteLabel', name }); toast(`Deleted label “${name}”`, { undo: before })
+  }
   const clearDone = () => {
     const before = boardRef.current
     const n = before.columns.find((c) => c.isDone)?.cardIds.length ?? 0
@@ -138,6 +149,7 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
     const before = boardRef.current
     dispatch({ t: 'replace', board: next }); toast(msg, { undo: before })
   }
+  const startEmpty = () => replaceBoard(emptyBoard(boardRef.current.labels), 'Started an empty board')
   const open = useCallback((id: string) => { lastFocus.current = document.activeElement as HTMLElement; setOpenId(id) }, [])
 
   // ---------- drag & drop ----------
@@ -314,7 +326,7 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
 
   // ---------- keyboard ----------
   const dialogOpen = useRef(false)
-  useLayoutEffect(() => { dialogOpen.current = help || !!conflict || !!(openId && board.cards[openId]) })
+  useLayoutEffect(() => { dialogOpen.current = help || editLabels || !!conflict || !!(openId && board.cards[openId]) })
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey
@@ -392,6 +404,8 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
       { id: 'clear', group: 'Actions', label: 'Delete all Done cards', icon: ic(<Trash2 size={15} />), run: clearDone },
       { id: 'exp', group: 'Board', label: 'Export board as JSON', icon: ic(<Download size={15} />), run: exportJson },
       { id: 'imp', group: 'Board', label: 'Import board from JSON', icon: ic(<Upload size={15} />), run: importJson },
+      { id: 'labels', group: 'Board', label: 'Edit labels', icon: ic(<Tags size={15} />), run: () => setEditLabels(true) },
+      { id: 'empty', group: 'Board', label: 'Start with an empty board', icon: ic(<FilePlus2 size={15} />), run: startEmpty },
       { id: 'reset', group: 'Board', label: 'Reset to demo board', icon: ic(<RotateCcw size={15} />), run: () => replaceBoard(seedBoard(), 'Demo board restored') },
       { id: 'logout', group: 'Account', label: 'Log out', icon: ic(<LogOut size={15} />), run: logOut },
       ...PRIORITIES.map((p) => ({ id: 'f-' + p.id, group: 'Filter', label: `Filter: ${p.label} priority`, icon: ic(<Filter size={15} />), run: () => { setPrios([p.id]); setShowFilters(true) } })),
@@ -410,6 +424,7 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
   const togglePrio = (p: Priority) => setPrios((x) => (x.includes(p) ? x.filter((y) => y !== p) : [...x, p]))
 
   return (
+    <LabelColors value={labelColors}>
     <MotionConfig reducedMotion="user">
       <a className="skip" href="#board">Skip to board</a>
       <div className="app">
@@ -435,6 +450,7 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
               <div className="progress-line">
                 <div className="bar"><motion.i animate={{ width: `${pct}%` }} transition={{ type: 'spring', stiffness: 90, damping: 18 }} /></div>
                 <span><CountUp value={doneCount} /> of {total} done</span>
+                <SyncState state={saveFailed || syncFailed ? 'failed' : saving ? 'saving' : 'saved'} />
               </div>
             </div>
           </div>
@@ -452,17 +468,14 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
             <span className="vr" />
             <button className="icon-btn" disabled={!canUndo} onClick={() => dispatch({ t: 'undo' })} aria-label="Undo" title={`Undo (${MOD}+Z)`}><Undo2 size={17} /></button>
             <button className="icon-btn" disabled={!canRedo} onClick={() => dispatch({ t: 'redo' })} aria-label="Redo" title="Redo" data-hide-sm><Redo2 size={17} /></button>
-            <button className={`icon-btn ${insights ? 'active' : ''}`} onClick={toggleInsights} aria-label="Insights" aria-expanded={insights} title="Insights (I)"><BarChart3 size={17} /></button>
-            <button className="icon-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label="Toggle theme" title="Toggle theme" data-hide-sm>
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.span key={theme} initial={{ rotate: -90, scale: 0, opacity: 0 }} animate={{ rotate: 0, scale: 1, opacity: 1 }} exit={{ rotate: 90, scale: 0, opacity: 0 }} transition={{ duration: 0.2 }} style={{ display: 'grid' }}>
-                  {theme === 'dark' ? <Moon size={17} /> : <Sun size={17} />}
-                </motion.span>
-              </AnimatePresence>
-            </button>
+            <button className={`icon-btn ${insights ? 'active' : ''}`} onClick={toggleInsights} aria-label="Insights" aria-expanded={insights} title="Insights (I)" data-hide-sm><BarChart3 size={17} /></button>
             <AskButton session={session} open={chat} onClick={toggleChat} />
             <button className="btn kbd-btn" onClick={() => setPalette(true)}><Menu size={15} />Commands<kbd>{MOD} K</kbd></button>
             <button className="icon-btn menu-btn" onClick={() => setPalette(true)} aria-label="All commands" title="All commands"><Menu size={18} /></button>
+            <AccountMenu
+              theme={theme} cardCount={total} onTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} onLabels={() => setEditLabels(true)}
+              onInsights={toggleInsights} onCommands={() => setPalette(true)} onImport={importJson} onExport={exportJson} onEmpty={startEmpty} onLogOut={logOut}
+            />
           </div>
         </motion.header>
 
@@ -476,9 +489,10 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
                 ))}
                 <span className="vr" />
                 <span className="fl">Label</span>
-                {Object.entries(LABELS).map(([l, c]) => (
+                {board.labels.map(({ name: l, color: c }) => (
                   <button key={l} aria-pressed={label === l} className={`fchip ${label === l ? 'on' : ''}`} style={{ '--c': c } as React.CSSProperties} onClick={() => setLabel(label === l ? null : l)}><i />{l}</button>
                 ))}
+                <button className="btn ghost sm" onClick={() => setEditLabels(true)}><Tags size={13} />Edit labels</button>
                 {filtering && <button className="btn ghost sm" onClick={clearFilters}><X size={13} />Clear</button>}
               </div>
             </motion.div>
@@ -544,12 +558,13 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
       <Suspense fallback={<ModalSkeleton />}>
       <AnimatePresence>
         {openId && board.cards[openId] && (
-          <CardModal key={openId} board={board} id={openId} dispatch={dispatch} onClose={() => { setOpenId(null); setTimeout(() => lastFocus.current?.focus?.(), 0) }} onDelete={deleteCard} />
+          <CardModal key={openId} board={board} id={openId} dispatch={dispatch} onClose={() => { setOpenId(null); setTimeout(() => lastFocus.current?.focus?.(), 0) }} onDelete={deleteCard} onEditLabels={() => setEditLabels(true)} />
         )}
       </AnimatePresence>
       </Suspense>
       <Suspense fallback={null}>
       <AnimatePresence>{palette && <Palette cmds={cmds} onClose={() => setPalette(false)} />}</AnimatePresence>
+      <AnimatePresence>{editLabels && <LabelsDialog board={board} dispatch={dispatch} onDelete={deleteLabel} onClose={closeLabels} />}</AnimatePresence>
       <AnimatePresence>{help && <Shortcuts onClose={() => setHelp(false)} />}</AnimatePresence>
       </Suspense>
       {conflict && <ConflictDialog local={board} remote={conflict} onKeep={resolveConflict} />}
@@ -567,5 +582,12 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
         </AnimatePresence>
       </div>
     </MotionConfig>
+    </LabelColors>
   )
+}
+
+function SyncState({ state }: { state: 'saved' | 'saving' | 'failed' }) {
+  const [Icon, text, title] = state === 'saved' ? [Cloud, 'Saved', 'Everything is saved to the cloud']
+    : state === 'saving' ? [CloudUpload, 'Saving…', 'Saving to the cloud'] : [CloudOff, 'Not synced', 'Some changes are not in the cloud yet']
+  return <span className={`sync ${state}`} title={title}><Icon size={13} />{text}</span>
 }

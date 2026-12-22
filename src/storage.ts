@@ -1,4 +1,4 @@
-import type { Board, Card, Column, Priority } from './types'
+import { DEFAULT_LABELS, type Board, type Card, type Column, type Label, type Priority } from './types'
 
 export const STORAGE_KEY = 'flowboard.v1'
 const PRIORITIES: Priority[] = ['low', 'medium', 'high', 'urgent']
@@ -48,7 +48,20 @@ export function sanitizeBoard(input: unknown): Board | null {
   if (!columns.length) return null
   // drop orphaned cards that no column references
   for (const id of Object.keys(cards)) if (!seen.has(id)) delete cards[id]
-  return { title: str(input.title, 'My Board', 80), columns, cards }
+
+  // boards saved before labels were editable get the original set
+  const labels: Label[] = []
+  const add = (name: string, color: string) => {
+    if (name && !labels.some((l) => l.name.toLowerCase() === name.toLowerCase())) labels.push({ name, color })
+  }
+  if (Array.isArray(input.labels)) for (const l of input.labels.filter(isObj).slice(0, 100)) add(str(l.name, '', 30).trim(), /^#[0-9a-f]{6}$/i.test(str(l.color)) ? str(l.color) : '#64748b')
+  else DEFAULT_LABELS.forEach((l) => add(l.name, l.color))
+  // keep every label a card uses, spelled the way the list has it
+  for (const c of Object.values(cards)) {
+    c.labels.forEach((name) => add(name.slice(0, 30).trim(), '#64748b'))
+    c.labels = [...new Set(c.labels.flatMap((name) => labels.find((l) => l.name.toLowerCase() === name.slice(0, 30).trim().toLowerCase())?.name ?? []))]
+  }
+  return { title: str(input.title, 'My Board', 80), labels, columns, cards }
 }
 
 export function loadBoard(): Board | null {

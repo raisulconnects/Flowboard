@@ -1,9 +1,10 @@
-import { memo, useState, type CSSProperties } from 'react'
+import { memo, use, useState, type CSSProperties } from 'react'
 import { defaultAnimateLayoutChanges, useSortable, type AnimateLayoutChanges } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { motion } from 'motion/react'
 import { AlignLeft, CalendarDays, Check, CheckSquare, Flame, ArrowUp, Equal, ArrowDown, Trash2 } from 'lucide-react'
-import { LABELS, PRIORITIES, type Card, type Priority } from '../types'
+import { LabelColors } from '../labels'
+import { PRIORITIES, type Card, type Priority } from '../types'
 import { dueInfo } from '../utils'
 
 const PIcon: Record<Priority, typeof Flame> = { urgent: Flame, high: ArrowUp, medium: Equal, low: ArrowDown }
@@ -20,7 +21,8 @@ interface ViewProps {
 }
 
 export const CardView = memo(function CardView({ card, done, dim, overlay, placeholder, onOpen, onDelete }: ViewProps) {
-
+  const colors = use(LabelColors)
+  const plain = card.priority === 'medium' // the default, so only the others are worth pointing out
   const due = dueInfo(card.due, done)
   const P = PIcon[card.priority]
   const total = card.subtasks.length
@@ -32,13 +34,13 @@ export const CardView = memo(function CardView({ card, done, dim, overlay, place
       onClick={onOpen}
       style={{ '--pc': PColor[card.priority] } as CSSProperties}
     >
-      <span className="card-edge" />
-      <div className="card-labels">
-        <span className="prio" title={`${card.priority} priority`}><P size={13} strokeWidth={2.6} />{PRIORITIES.find((p) => p.id === card.priority)?.label}</span>
+      {!plain && <span className="card-edge" />}
+      {(!plain || card.labels.length > 0) && <div className="card-labels">
+        {!plain && <span className="prio" title={`${card.priority} priority`}><P size={13} strokeWidth={2.6} />{PRIORITIES.find((p) => p.id === card.priority)?.label}</span>}
         {card.labels.map((l) => (
-          <span key={l} className="chip" style={{ '--c': LABELS[l] ?? '#888' } as CSSProperties}>{l}</span>
+          <span key={l} className="chip" style={{ '--c': colors[l] ?? '#888888' } as CSSProperties}>{l}</span>
         ))}
-      </div>
+      </div>}
       <div className="card-title">
         {done && <span className="tick"><Check size={11} strokeWidth={3.5} /></span>}
         <span>{card.title}</span>
