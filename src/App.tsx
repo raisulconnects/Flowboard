@@ -274,6 +274,14 @@ export default function App() {
     }
   }
 
+  // typing in the title is live; the whole edit becomes one undo step when the field loses focus
+  const beforeRename = useRef<Board | null>(null)
+  const commitRename = () => {
+    const snap = beforeRename.current
+    beforeRename.current = null
+    if (snap && snap.title !== boardRef.current.title) dispatch({ t: 'commit', snapshot: snap })
+  }
+
   // ---------- keyboard ----------
   const dialogOpen = useRef(false)
   useLayoutEffect(() => { dialogOpen.current = help || !!(openId && board.cards[openId]) })
@@ -375,7 +383,8 @@ export default function App() {
           <div className="brand">
             <div className="logo"><LayoutGrid size={18} strokeWidth={2.2} /></div>
             <div>
-              <input className="board-title" value={board.title} onChange={(e) => dispatch({ t: 'rename', title: e.target.value })} aria-label="Board title" spellCheck={false} />
+              <input className="board-title" value={board.title} onChange={(e) => dispatch({ t: 'rename', title: e.target.value })}
+                onFocus={() => { beforeRename.current = boardRef.current }} onBlur={commitRename} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur() }} aria-label="Board title" spellCheck={false} />
               <div className="progress-line">
                 <div className="bar"><motion.i animate={{ width: `${pct}%` }} transition={{ type: 'spring', stiffness: 90, damping: 18 }} /></div>
                 <span><CountUp value={doneCount} /> of {total} done</span>
