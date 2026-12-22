@@ -106,8 +106,8 @@ export default function App() {
   const clearDone = () => {
     const before = boardRef.current
     const n = before.columns.find((c) => c.isDone)?.cardIds.length ?? 0
-    if (!n) { toast('There are no Done cards to clear'); return }
-    dispatch({ t: 'clearDone' }); toast('Done column cleared', { undo: before })
+    if (!n) { toast('There are no Done cards to delete'); return }
+    dispatch({ t: 'clearDone' }); toast(`Deleted ${n} Done ${n === 1 ? 'card' : 'cards'}`, { undo: before })
   }
   const replaceBoard = (next: Board, msg: string) => {
     const before = boardRef.current
@@ -309,7 +309,7 @@ export default function App() {
       { id: 'ins', group: 'Actions', label: 'Toggle insights', hint: 'I', icon: ic(<BarChart3 size={15} />), run: () => setInsights((v) => !v) },
       { id: 'theme', group: 'Actions', label: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme', icon: ic(theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />), run: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')) },
       { id: 'undo', group: 'Actions', label: 'Undo', hint: 'Ctrl Z', icon: ic(<Undo2 size={15} />), run: () => dispatch({ t: 'undo' }) },
-      { id: 'clear', group: 'Actions', label: 'Archive all Done cards', icon: ic(<Trash2 size={15} />), run: clearDone },
+      { id: 'clear', group: 'Actions', label: 'Delete all Done cards', icon: ic(<Trash2 size={15} />), run: clearDone },
       { id: 'exp', group: 'Board', label: 'Export board as JSON', icon: ic(<Download size={15} />), run: exportJson },
       { id: 'imp', group: 'Board', label: 'Import board from JSON', icon: ic(<Upload size={15} />), run: importJson },
       { id: 'reset', group: 'Board', label: 'Reset to demo board', icon: ic(<RotateCcw size={15} />), run: () => replaceBoard(seedBoard(), 'Demo board restored') },
