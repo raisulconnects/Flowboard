@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import {
   DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, closestCenter, getFirstCollision,
   pointerWithin, rectIntersection, useSensor, useSensors, MeasuringStrategy,
-  type CollisionDetection, type DragEndEvent, type DragOverEvent, type DragStartEvent, type UniqueIdentifier,
+  type CollisionDetection, type DragEndEvent, type DragOverEvent, type DragStartEvent, type KeyboardCoordinateGetter, type UniqueIdentifier,
 } from '@dnd-kit/core'
 import { SortableContext, horizontalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from 'motion/react'
@@ -28,6 +28,19 @@ const buzz = (p: number | number[]) => { try { navigator.vibrate?.(p) } catch { 
 import { Avatar, CountUp } from './ui'
 
 interface Toast { id: number; msg: string; undo?: boolean; icon?: 'party' }
+
+/** Columns step to the neighbouring column; the stock getter would snap to a card inside the same column. */
+const keyboardCoordinates: KeyboardCoordinateGetter = (e, args) => {
+  const { active, over, droppableContainers, droppableRects } = args.context
+  if (active?.data.current?.type !== 'column') return sortableKeyboardCoordinates(e, args)
+  const step = e.code === 'ArrowRight' ? 1 : e.code === 'ArrowLeft' ? -1 : 0
+  if (!step) return
+  e.preventDefault()
+  const ids = droppableContainers.getEnabled().filter((c) => c.data.current?.type === 'column')
+    .map((c) => ({ id: c.id, rect: droppableRects.get(c.id) })).filter((c) => c.rect).sort((a, b) => a.rect!.left - b.rect!.left)
+  const rect = ids[ids.findIndex((c) => c.id === (over?.id ?? active.id)) + step]?.rect
+  return rect ? { x: rect.left, y: rect.top } : undefined
+}
 
 const isTyping = () => {
   const el = document.activeElement as HTMLElement | null
@@ -94,7 +107,7 @@ export default function App() {
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     // press-and-hold on touch screens so swiping still scrolls the board
     useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(KeyboardSensor, { coordinateGetter: keyboardCoordinates }),
   )
   const [active, setActive] = useState<{ id: UniqueIdentifier; type: 'card' | 'column' } | null>(null)
   const snapshot = useRef<Board | null>(null)

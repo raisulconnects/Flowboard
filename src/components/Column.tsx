@@ -25,7 +25,7 @@ interface Props {
 export const ColumnView = memo(function ColumnView(p: Props) {
   const { column, dispatch } = p
   const cards = useMemo(() => column.cardIds.map((id) => p.cards[id]).filter(Boolean), [column.cardIds, p.cards])
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: column.id, data: { type: 'column' },
     transition: { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' },
   })
@@ -50,8 +50,9 @@ export const ColumnView = memo(function ColumnView(p: Props) {
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ type: 'spring', stiffness: 220, damping: 24, delay: Math.min(p.index, 6) * 0.06 }}
     >
-      <header className="col-head" {...attributes} {...listeners}>
-        <GripVertical size={14} className="grip" />
+      {/* mouse/touch can drag from anywhere on the header; the keyboard only from the grip, so inner buttons keep Enter/Space */}
+      <header className="col-head" {...listeners}>
+        <button ref={setActivatorNodeRef} className="grip" {...attributes} aria-label={`Move column ${column.title}`}><GripVertical size={14} /></button>
         <span className="col-dot" />
         {renaming ? (
           <input
