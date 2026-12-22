@@ -1,6 +1,9 @@
 import { useEffect, type RefObject } from 'react'
 import { useIsPresent } from 'motion/react'
 
+/** Modifier key as printed on this device's keyboard. */
+export const MOD = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
+
 export function useClickOutside(ref: RefObject<HTMLElement | null>, fn: () => void, on = true) {
   useEffect(() => {
     if (!on) return

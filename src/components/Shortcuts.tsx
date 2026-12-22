@@ -1,10 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { motion } from 'motion/react'
 import { X } from 'lucide-react'
-import { useFocusTrap } from '../utils'
+import { MOD as M, useFocusTrap } from '../utils'
 
-const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
-const M = mac ? '⌘' : 'Ctrl'
 
 const GROUPS: { title: string; rows: [string[], string][] }[] = [
   { title: 'General', rows: [

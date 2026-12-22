@@ -7,7 +7,7 @@ import {
 import { SortableContext, horizontalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from 'motion/react'
 import {
-  BarChart3, Keyboard, Command, Download, Filter, LayoutGrid, Moon, Plus, RotateCcw, Redo2, Search, Sparkles, Sun, Trash2, Undo2, Upload, X, Columns3, Menu, PartyPopper,
+  BarChart3, Keyboard, Download, Filter, LayoutGrid, Moon, Plus, RotateCcw, Redo2, Search, Sparkles, Sun, Trash2, Undo2, Upload, X, Columns3, Menu, PartyPopper,
 } from 'lucide-react'
 import { useBoard } from './store'
 import { LABELS, PRIORITIES, TEAM, type Board, type Card, type Priority } from './types'
@@ -16,6 +16,7 @@ import { ColumnView } from './components/Column'
 import { CardView } from './components/Card'
 import type { Cmd } from './components/Palette'
 import { sanitizeBoard } from './storage'
+import { MOD } from './utils'
 import { ModalSkeleton, PanelSkeleton } from './components/Skeletons'
 
 // heavy, rarely-needed surfaces load on demand
@@ -348,8 +349,8 @@ export default function App() {
       { id: 'help', group: 'Actions', label: 'Keyboard shortcuts', hint: '?', icon: ic(<Keyboard size={15} />), run: () => setHelp(true) },
       { id: 'ins', group: 'Actions', label: 'Toggle insights', hint: 'I', icon: ic(<BarChart3 size={15} />), run: () => setInsights((v) => !v) },
       { id: 'theme', group: 'Actions', label: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme', icon: ic(theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />), run: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')) },
-      { id: 'undo', group: 'Actions', label: 'Undo', hint: 'Ctrl Z', icon: ic(<Undo2 size={15} />), run: () => dispatch({ t: 'undo' }) },
-      { id: 'redo', group: 'Actions', label: 'Redo', hint: 'Ctrl Shift Z', icon: ic(<Redo2 size={15} />), run: () => dispatch({ t: 'redo' }) },
+      { id: 'undo', group: 'Actions', label: 'Undo', hint: `${MOD} Z`, icon: ic(<Undo2 size={15} />), run: () => dispatch({ t: 'undo' }) },
+      { id: 'redo', group: 'Actions', label: 'Redo', hint: `${MOD} Shift Z`, icon: ic(<Redo2 size={15} />), run: () => dispatch({ t: 'redo' }) },
       { id: 'clear', group: 'Actions', label: 'Delete all Done cards', icon: ic(<Trash2 size={15} />), run: clearDone },
       { id: 'exp', group: 'Board', label: 'Export board as JSON', icon: ic(<Download size={15} />), run: exportJson },
       { id: 'imp', group: 'Board', label: 'Import board from JSON', icon: ic(<Upload size={15} />), run: importJson },
@@ -406,7 +407,7 @@ export default function App() {
               <button key={m.id} className={who === m.id ? 'on' : ''} onClick={() => setWho(who === m.id ? null : m.id)} title={`Filter by ${m.name}`}><Avatar id={m.id} size={28} /></button>
             ))}</div>
             <span className="vr" />
-            <button className="icon-btn" disabled={!canUndo} onClick={() => dispatch({ t: 'undo' })} aria-label="Undo" title="Undo (Ctrl+Z)"><Undo2 size={17} /></button>
+            <button className="icon-btn" disabled={!canUndo} onClick={() => dispatch({ t: 'undo' })} aria-label="Undo" title={`Undo (${MOD}+Z)`}><Undo2 size={17} /></button>
             <button className="icon-btn" disabled={!canRedo} onClick={() => dispatch({ t: 'redo' })} aria-label="Redo" title="Redo" data-hide-sm><Redo2 size={17} /></button>
             <button className={`icon-btn ${insights ? 'active' : ''}`} onClick={() => setInsights((v) => !v)} aria-label="Insights" title="Insights (I)"><BarChart3 size={17} /></button>
             <button className="icon-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label="Toggle theme" title="Toggle theme" data-hide-sm>
@@ -416,7 +417,7 @@ export default function App() {
                 </motion.span>
               </AnimatePresence>
             </button>
-            <button className="btn kbd-btn" onClick={() => setPalette(true)}><Command size={14} /><span>K</span></button>
+            <button className="btn kbd-btn" onClick={() => setPalette(true)}><Menu size={15} />Commands<kbd>{MOD} K</kbd></button>
             <button className="icon-btn menu-btn" onClick={() => setPalette(true)} aria-label="All commands" title="All commands"><Menu size={18} /></button>
           </div>
         </motion.header>
