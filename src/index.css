@@ -179,7 +179,7 @@ kbd { font: 600 10.5px var(--font); padding: 2px 6px; border-radius: 5px; backgr
 .due-ok { color: var(--ok); background: rgba(16,185,129,.12); }
 .card-del { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; opacity: 0; color: var(--text-2); background: var(--card-hover); border: 1px solid var(--border); transition: opacity .15s; z-index: 2; }
 .card:hover .card-del, .sortable-card:focus-visible .card-del { opacity: 1; }
-@media (hover: none) { .card-del { opacity: 1; } }
+@media (hover: none) { .card-del { display: none; } } /* too easy to hit by accident; the card dialog has Delete */
 .card-del:hover { color: var(--danger); border-color: rgba(239,68,68,.4); background: rgba(239,68,68,.12); }
 
 .add-col-wrap { flex: none; width: 56px; transition: width .3s; } .add-col-wrap:has(.open) { width: 260px; }
@@ -321,7 +321,7 @@ select.field option { background: var(--bg2); color: var(--text); }
 @media (pointer: coarse) {
   .icon-btn { width: 44px; height: 44px; } .icon-btn.sm { width: 36px; height: 36px; }
   .btn { height: 44px; } .btn.sm { height: 38px; }
-  .card-del { width: 34px; height: 34px; } .add-card { padding: 13px 12px; }
+  .add-card { padding: 13px 12px; }
   .fchip { height: 38px; } .popover button { padding: 12px 10px; }
   .team button { width: 34px; height: 34px; }
   .swatches { display: grid; grid-template-columns: repeat(4, 40px); justify-content: space-between; gap: 8px; }
