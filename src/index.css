@@ -82,8 +82,8 @@ kbd { font: 600 10.5px var(--font); padding: 2px 6px; border-radius: 5px; backgr
 .icon-btn:disabled { opacity: .3; cursor: default; }
 .icon-btn.active { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
 .icon-btn.sm { width: 26px; height: 26px; border-radius: 8px; }
-.team { display: flex; gap: 4px; }
-.team button { margin-left: 0; border-radius: 50%; transition: transform .2s ease-out, box-shadow .2s; box-shadow: 0 0 0 2.5px var(--bg2); width: 28px; height: 28px; }
+.team { display: flex; gap: 8px; }
+.team button { display: grid; place-items: center; padding: 0; border-radius: 50%; transition: transform .2s ease-out, box-shadow .2s; box-shadow: 0 0 0 2.5px var(--bg2); width: 28px; height: 28px; }
 .team button:hover { transform: translateY(-2px); z-index: 2; }
 .team button.on { box-shadow: 0 0 0 2.5px var(--accent); transform: translateY(-2px); z-index: 3; }
 .avatar { display: inline-grid; place-items: center; border-radius: 50%; color: #fff; font-weight: 700; letter-spacing: -.02em; flex: none; box-shadow: 0 0 0 2px var(--card); }
