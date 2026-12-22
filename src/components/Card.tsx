@@ -53,7 +53,7 @@ export function CardView({ card, done, dim, overlay, placeholder, onOpen, onDele
         </div>
       )}
       <div className="card-meta">
-        <span className="prio" title={`${card.priority} priority`} style={{ color: PColor[card.priority] }}><P size={13} strokeWidth={2.6} /></span>
+        <span className="prio" title={`${card.priority} priority`}><P size={13} strokeWidth={2.6} /></span>
         {due && <span className={`due due-${due.tone}`}><CalendarDays size={12} />{due.label}</span>}
         {total > 0 && <span className="sub"><CheckSquare size={12} />{doneCount}/{total}</span>}
         <span className="grow" />
