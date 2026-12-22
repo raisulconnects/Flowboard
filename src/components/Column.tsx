@@ -67,7 +67,7 @@ export const ColumnView = memo(function ColumnView(p: Props) {
         <span className="col-dot" />
         {renaming ? (
           <input
-            className="col-rename" autoFocus defaultValue={column.title}
+            className="col-rename" aria-label="Column name" autoFocus defaultValue={column.title}
             onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') (e.target as HTMLInputElement).blur() }}
             onBlur={(e) => { const v = e.target.value.trim(); if (v) dispatch({ t: 'updateColumn', id: column.id, patch: { title: v } }); setRenaming(false) }}
           />
@@ -163,7 +163,7 @@ function Composer({ onAdd, onClose }: { onAdd: (t: string) => void; onClose: () 
       exit={{ opacity: 0, height: 0 }} transition={{ type: 'spring', stiffness: 400, damping: 34 }}
     >
       <textarea
-        ref={ref} value={v} rows={2} placeholder="What needs to be done?"
+        ref={ref} value={v} rows={2} placeholder="What needs to be done?" aria-label="New card title"
         onChange={(e) => setV(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit() }

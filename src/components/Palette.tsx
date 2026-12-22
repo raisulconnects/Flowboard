@@ -30,7 +30,7 @@ export default function Palette({ cmds, onClose }: { cmds: Cmd[]; onClose: () =>
         <div className="palette-input">
           <Search size={17} />
           <input
-            autoFocus value={q} onChange={(e) => { setQ(e.target.value); setI(0) }} placeholder="Type a command or search cards…"
+            autoFocus value={q} onChange={(e) => { setQ(e.target.value); setI(0) }} placeholder="Type a command or search cards…" aria-label="Type a command or search cards"
             onKeyDown={(e) => {
               if (e.key === 'ArrowDown') { e.preventDefault(); setI((x) => Math.min(x + 1, items.length - 1)) }
               if (e.key === 'ArrowUp') { e.preventDefault(); setI((x) => Math.max(x - 1, 0)) }

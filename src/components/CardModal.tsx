@@ -54,14 +54,14 @@ export default function CardModal({ board, id, dispatch, onClose, onDelete }: Pr
           <button className="icon-btn" onClick={close} aria-label="Close"><X size={18} /></button>
         </div>
         <textarea
-          className="modal-title" rows={1} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={saveText}
+          className="modal-title" aria-label="Title" rows={1} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={saveText}
           onInput={(e) => { const t = e.currentTarget; t.style.height = '0'; t.style.height = t.scrollHeight + 'px' }}
           ref={(el) => { if (el) { el.style.height = '0'; el.style.height = el.scrollHeight + 'px' } }}
         />
         <div className="modal-body">
           <div className="modal-main">
-            <h4><AlignLeft size={14} />Description</h4>
-            <textarea className="field" rows={4} value={desc} placeholder="Add more detail…" onChange={(e) => setDesc(e.target.value)} onBlur={saveText} />
+            <h4 id="f-desc"><AlignLeft size={14} />Description</h4>
+            <textarea className="field" aria-labelledby="f-desc" rows={4} value={desc} placeholder="Add more detail…" onChange={(e) => setDesc(e.target.value)} onBlur={saveText} />
 
             <h4><ListChecks size={14} />Subtasks {card.subtasks.length > 0 && <small>{done}/{card.subtasks.length}</small>}</h4>
             {card.subtasks.length > 0 && <div className="bar big"><motion.i animate={{ width: `${pct}%` }} transition={{ type: 'spring', stiffness: 140, damping: 20 }} /></div>}
@@ -78,18 +78,18 @@ export default function CardModal({ board, id, dispatch, onClose, onDelete }: Pr
               ))}
             </ul>
             <form className="sub-add" onSubmit={(e) => { e.preventDefault(); if (sub.trim()) { up({ subtasks: [...card.subtasks, { id: uid(), text: sub.trim(), done: false }] }); setSub('') } }}>
-              <Plus size={14} /><input value={sub} onChange={(e) => setSub(e.target.value)} placeholder="Add a subtask" />
+              <Plus size={14} /><input value={sub} onChange={(e) => setSub(e.target.value)} placeholder="Add a subtask" aria-label="Add a subtask" />
             </form>
           </div>
 
           <aside className="modal-side">
-            <h4><Columns3 size={14} />Status</h4>
-            <select className="field" value={col.id} onChange={(e) => dispatch({ t: 'moveCard', id, to: e.target.value, index: 9999 })}>
+            <h4 id="f-status"><Columns3 size={14} />Status</h4>
+            <select className="field" aria-labelledby="f-status" value={col.id} onChange={(e) => dispatch({ t: 'moveCard', id, to: e.target.value, index: 9999 })}>
               {board.columns.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
             </select>
 
-            <h4><Flag size={14} />Priority</h4>
-            <div className="seg">
+            <h4 id="f-prio"><Flag size={14} />Priority</h4>
+            <div className="seg" role="group" aria-labelledby="f-prio">
               {PRIORITIES.map((p) => (
                 <button key={p.id} className={card.priority === p.id ? 'on' : ''} style={{ '--c': p.color } as CSSProperties} onClick={() => up({ priority: p.id })}>
                   {card.priority === p.id && <motion.span layoutId="prio-pill" className="pill" transition={{ type: 'spring', stiffness: 500, damping: 34 }} />}
@@ -98,15 +98,15 @@ export default function CardModal({ board, id, dispatch, onClose, onDelete }: Pr
               ))}
             </div>
 
-            <h4><Tag size={14} />Labels</h4>
-            <div className="chips">
+            <h4 id="f-labels"><Tag size={14} />Labels</h4>
+            <div className="chips" role="group" aria-labelledby="f-labels">
               {Object.entries(LABELS).map(([l, c]) => (
                 <button key={l} className={`chip pick ${card.labels.includes(l) ? 'on' : ''}`} style={{ '--c': c } as CSSProperties} onClick={() => up({ labels: toggle(card.labels, l) })}>{l}</button>
               ))}
             </div>
 
-            <h4><Users size={14} />Assignees</h4>
-            <div className="people">
+            <h4 id="f-people"><Users size={14} />Assignees</h4>
+            <div className="people" role="group" aria-labelledby="f-people">
               {TEAM.map((m) => (
                 <button key={m.id} className={card.assignees.includes(m.id) ? 'on' : ''} title={m.name} onClick={() => up({ assignees: toggle(card.assignees, m.id) })}>
                   <Avatar id={m.id} size={28} />
@@ -114,9 +114,9 @@ export default function CardModal({ board, id, dispatch, onClose, onDelete }: Pr
               ))}
             </div>
 
-            <h4><CalendarDays size={14} />Due date</h4>
+            <h4 id="f-due"><CalendarDays size={14} />Due date</h4>
             <div className="due-row">
-              <input type="date" className="field" value={card.due ?? ''} onChange={(e) => up({ due: e.target.value || undefined })} />
+              <input type="date" className="field" aria-labelledby="f-due" value={card.due ?? ''} onChange={(e) => up({ due: e.target.value || undefined })} />
               {card.due && <button className="icon-btn sm" onClick={() => up({ due: undefined })} aria-label="Clear date"><X size={14} /></button>}
             </div>
 

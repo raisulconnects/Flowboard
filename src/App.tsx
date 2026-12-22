@@ -395,7 +395,7 @@ export default function App() {
 
           <div className="search">
             <Search size={15} />
-            <input ref={searchRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search cards" onKeyDown={(e) => { if (e.key === 'Enter') nextMatch(); if (e.key === 'Escape') { setQ(''); e.currentTarget.blur() } }} />
+            <input ref={searchRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search cards" aria-label="Search cards" onKeyDown={(e) => { if (e.key === 'Enter') nextMatch(); if (e.key === 'Escape') { setQ(''); e.currentTarget.blur() } }} />
             {q ? <button className="icon-btn sm" onClick={() => setQ('')} aria-label="Clear search"><X size={13} /></button> : <kbd>/</kbd>}
           </div>
 
@@ -478,7 +478,7 @@ export default function App() {
                     const v = (new FormData(e.currentTarget).get('t') as string).trim()
                     if (v) dispatch({ t: 'addColumn', title: v }); setAddingCol(false)
                   }}>
-                    <input name="t" autoFocus placeholder="Column name" onKeyDown={(e) => e.key === 'Escape' && setAddingCol(false)} onBlur={(e) => { if (!e.target.value.trim()) setAddingCol(false) }} />
+                    <input name="t" autoFocus placeholder="Column name" aria-label="Column name" onKeyDown={(e) => e.key === 'Escape' && setAddingCol(false)} onBlur={(e) => { if (!e.target.value.trim()) setAddingCol(false) }} />
                     <button className="btn primary sm" type="submit">Add</button>
                   </form>
                 ) : (
