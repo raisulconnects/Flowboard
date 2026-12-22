@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from 'react'
+import { useIsPresent } from 'motion/react'
 
 export function useClickOutside(ref: RefObject<HTMLElement | null>, fn: () => void, on = true) {
   useEffect(() => {
@@ -7,6 +8,28 @@ export function useClickOutside(ref: RefObject<HTMLElement | null>, fn: () => vo
     document.addEventListener('pointerdown', h)
     return () => document.removeEventListener('pointerdown', h)
   }, [ref, fn, on])
+}
+
+/** Keeps Tab inside an open dialog. Switches off while the dialog animates out. */
+export function useFocusTrap(ref: RefObject<HTMLElement | null>) {
+  const on = useIsPresent()
+  useEffect(() => {
+    if (!on) return
+    const h = (e: KeyboardEvent) => {
+      const root = ref.current
+      if (e.key !== 'Tab' || !root) return
+      const els = [...root.querySelectorAll<HTMLElement>('button, input, textarea, select, a[href]')]
+        .filter((el) => !el.hasAttribute('disabled') && el.getClientRects().length > 0)
+      if (!els.length) return
+      const i = els.indexOf(document.activeElement as HTMLElement)
+      const edge = e.shiftKey ? 0 : els.length - 1
+      if (i !== -1 && i !== edge) return
+      e.preventDefault()
+      els[e.shiftKey ? els.length - 1 : 0].focus()
+    }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [ref, on])
 }
 
 export function dueInfo(due?: string, done?: boolean) {

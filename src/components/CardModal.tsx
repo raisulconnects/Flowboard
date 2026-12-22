@@ -1,16 +1,19 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { motion, useDragControls } from 'motion/react'
 import { CalendarDays, Plus, Trash2, X, Tag, Users, Flag, ListChecks, AlignLeft, Columns3 } from 'lucide-react'
 import { LABELS, PRIORITIES, TEAM, type Board } from '../types'
 import type { Action } from '../store'
 import { uid } from '../seed'
 import { Avatar } from '../ui'
+import { useFocusTrap } from '../utils'
 
 interface Props { board: Board; id: string; dispatch: (a: Action) => void; onClose: () => void; onDelete: (id: string) => void }
 
 export default function CardModal({ board, id, dispatch, onClose, onDelete }: Props) {
   const sheet = useState(() => matchMedia('(max-width: 700px)').matches)[0]
   const controls = useDragControls()
+  const overlay = useRef<HTMLDivElement>(null)
+  useFocusTrap(overlay)
   const card = board.cards[id]
   const col = board.columns.find((c) => c.cardIds.includes(id))
   const [title, setTitle] = useState(card?.title ?? '')
@@ -35,7 +38,7 @@ export default function CardModal({ board, id, dispatch, onClose, onDelete }: Pr
   const pct = card.subtasks.length ? (done / card.subtasks.length) * 100 : 0
 
   return (
-    <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(e) => { if (e.target === e.currentTarget) close() }}>
+    <motion.div ref={overlay} className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(e) => { if (e.target === e.currentTarget) close() }}>
       <motion.div
         className="modal" style={{ '--col': col.color } as CSSProperties}
         initial={sheet ? { y: '100%' } : { opacity: 0, scale: 0.9, y: 30 }} animate={{ opacity: 1, scale: 1, y: 0 }}

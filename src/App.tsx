@@ -260,13 +260,15 @@ export default function App() {
   }
 
   // ---------- keyboard ----------
+  const dialogOpen = useRef(false)
+  useLayoutEffect(() => { dialogOpen.current = help || !!(openId && board.cards[openId]) })
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey
-      if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette((p) => !p); return }
+      if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); if (!dialogOpen.current) setPalette((p) => !p); return }
       if (mod && e.key.toLowerCase() === 'z' && !isTyping()) { e.preventDefault(); dispatch({ t: e.shiftKey ? 'redo' : 'undo' }); return }
       if (mod && e.key.toLowerCase() === 'y' && !isTyping()) { e.preventDefault(); dispatch({ t: 'redo' }); return }
-      if (isTyping() || mod || e.altKey) return
+      if (isTyping() || mod || e.altKey || dialogOpen.current) return
       if (e.key === '?') { e.preventDefault(); setHelp((v) => !v); return }
       if (e.key === '/') { e.preventDefault(); searchRef.current?.focus() }
       if (e.key.toLowerCase() === 'n' && boardRef.current.columns[0]) { e.preventDefault(); setComposer(boardRef.current.columns[0].id) }

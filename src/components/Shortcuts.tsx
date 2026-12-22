@@ -1,6 +1,7 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { motion } from 'motion/react'
 import { X } from 'lucide-react'
+import { useFocusTrap } from '../utils'
 
 const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 const M = mac ? '⌘' : 'Ctrl'
@@ -21,6 +22,8 @@ const GROUPS: { title: string; rows: [string[], string][] }[] = [
 ]
 
 export default function Shortcuts({ onClose }: { onClose: () => void }) {
+  const overlay = useRef<HTMLDivElement>(null)
+  useFocusTrap(overlay)
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if (e.key === 'Escape' || e.key === '?') { e.preventDefault(); onClose() } }
     window.addEventListener('keydown', h)
@@ -28,7 +31,7 @@ export default function Shortcuts({ onClose }: { onClose: () => void }) {
   }, [onClose])
 
   return (
-    <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+    <motion.div ref={overlay} className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <motion.div
         className="modal cheat" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts"
         initial={{ opacity: 0, scale: 0.94, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97 }}

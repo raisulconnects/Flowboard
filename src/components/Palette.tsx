@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { CornerDownLeft, Search } from 'lucide-react'
+import { useFocusTrap } from '../utils'
 
 export interface Cmd { id: string; label: string; hint?: string; icon: ReactNode; group: string; run: () => void }
 
@@ -8,6 +9,8 @@ export default function Palette({ cmds, onClose }: { cmds: Cmd[]; onClose: () =>
   const [q, setQ] = useState('')
   const [i, setI] = useState(0)
   const listRef = useRef<HTMLDivElement>(null)
+  const overlay = useRef<HTMLDivElement>(null)
+  useFocusTrap(overlay)
   const items = useMemo(() => {
     const s = q.trim().toLowerCase()
     return cmds.filter((c) => !s || (c.label + ' ' + c.group).toLowerCase().includes(s)).slice(0, 40)
@@ -18,8 +21,9 @@ export default function Palette({ cmds, onClose }: { cmds: Cmd[]; onClose: () =>
   const run = (c?: Cmd) => { if (!c) return; onClose(); setTimeout(c.run, 60) }
 
   return (
-    <motion.div className="overlay top" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+    <motion.div ref={overlay} className="overlay top" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <motion.div
+        role="dialog" aria-modal="true" aria-label="Command palette"
         className="palette" initial={{ opacity: 0, scale: 0.94, y: -16 }} animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.97, y: -8 }} transition={{ type: 'spring', stiffness: 420, damping: 32 }}
       >
