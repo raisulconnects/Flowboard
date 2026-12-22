@@ -8,6 +8,13 @@ import { NEEDS_CONFIRM, runTool, TOOLS } from './tools'
 const MAX_ROUNDS = 6
 const MAX_HISTORY = 24
 
+export interface ToolEvent {
+  state: 'ok' | 'declined' | 'failed'
+  summary: string
+  /** Cards that were created, edited or moved, so the chat can link to them. */
+  cards: { id: string; title: string }[]
+}
+
 export interface AgentOptions {
   key: string
   model: string
@@ -21,7 +28,7 @@ export interface AgentOptions {
   confirm: (question: { summary: string; items: string[] }) => Promise<boolean>
   onText: (delta: string) => void
   onRound?: (round: number) => void
-  onTool: (event: { name: string; summary: string; ok: boolean }) => void
+  onTool: (event: ToolEvent) => void
   send?: (r: ChatRequest) => Promise<Reply>
 }
 export interface AgentResult { history: Message[]; status: 'done' | 'stopped' | 'error'; error?: ChatError; model?: string }
@@ -65,6 +72,7 @@ export async function runAgent(o: AgentOptions): Promise<AgentResult> {
       for (const call of reply.toolCalls) {
         const { name, arguments: args } = call.function
         let out = runTool(board, name, args)
+        let declined = false
         if (out.actions.length && NEEDS_CONFIRM.has(name)) {
           const before = board
           const items = out.actions.flatMap((a) => (a.t === 'deleteCard' ? [before.cards[a.id].title]
@@ -72,6 +80,7 @@ export async function runAgent(o: AgentOptions): Promise<AgentResult> {
           const yes = await o.confirm({ summary: out.summary.replace(/^Deleted/, 'Delete'), items })
           o.signal.throwIfAborted()
           board = o.getBoard()
+          declined = !yes
           out = yes ? runTool(board, name, args) : { actions: [], result: { ok: false, errors: ['The user said no. Do not try again.'] }, summary: 'Kept, nothing deleted' }
         }
         if (out.actions.length) {
@@ -80,7 +89,11 @@ export async function runAgent(o: AgentOptions): Promise<AgentResult> {
           board = apply(board, batch) // the next call in this reply builds on this one
           changed = true
         }
-        o.onTool({ name, summary: out.summary || out.result.errors?.[0] || '', ok: out.result.ok })
+        const ids = new Set(out.actions.flatMap((a) => (a.t === 'addCard' ? [a.patch!.id!] : a.t === 'updateCard' || a.t === 'moveCard' ? [a.id] : [])))
+        o.onTool({
+          state: declined ? 'declined' : out.result.ok ? 'ok' : 'failed', summary: out.summary,
+          cards: [...ids].map((id) => ({ id, title: board.cards[id].title })),
+        })
         results.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(out.result) })
       }
       // add a call and its results together: a call without a result makes the next request fail

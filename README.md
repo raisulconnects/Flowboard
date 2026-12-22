@@ -39,6 +39,9 @@ npm run dev          # http://localhost:5173
 - Search, plus filters by priority and label. Non-matching cards are dimmed so the layout never jumps; press `Enter` in the search box (or **Next match**) to scroll through the matches.
 - Command palette (`Ctrl/⌘ K`) runs actions, applies filters and jumps to any card.
 
+**Assistant**
+- Ask about the board or tell it what to change (`C`). It creates, edits, moves and deletes cards and columns through OpenRouter models. Each message is one Undo step, and deletions always ask first.
+
 **Insights**
 - Completion ring, overdue and shipped-this-week counters, cards per column and open work by priority.
 
@@ -55,6 +58,7 @@ Press `?` in the app to see this list.
 | `Ctrl/⌘ K`          | Command palette                                           |
 | `N`                 | New card in the first column                              |
 | `/`                 | Focus search                                              |
+| `C`                 | Ask AI                                                    |
 | `I`                 | Toggle insights                                           |
 | `?`                 | Keyboard shortcuts                                        |
 | `Ctrl/⌘ Z`, `Ctrl/⌘ Shift Z` | Undo, redo                                       |
@@ -76,6 +80,7 @@ Press `?` in the app to see this list.
 - The board lives in the Supabase table `boards` (one row per user, protected by row-level security). `localStorage` keeps a copy under `flowboard.v1`, so the app opens at once and works offline; edits upload when the connection returns.
 - The first login uploads the board already in this browser. If a device and the cloud both changed, the app asks which version to keep.
 - **Log out** (command palette) removes the local copy, and refuses while changes are still waiting to upload.
+- The OpenRouter key and chosen model stay in `localStorage` under `flowboard.ai`. They are never uploaded or exported, and logging out removes them. Messages and card text go to the chosen model. The chat itself is kept only until reload.
 - To use another Supabase project, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` (publishable key only) in `.env.local`.
 - Saved data and imported files are validated and repaired on load (`src/storage.ts`). Corrupt data falls back to the demo board instead of crashing; imports over 5 MB are rejected.
 - Saves are debounced and flushed when the tab is hidden or closed. A banner appears if the browser refuses to store data.
@@ -92,6 +97,11 @@ src/
   storage.ts            Load/save, validation and repair of untrusted data
   sync.ts, useSync.ts   Cloud sync rules (versions, conflicts) and when they run
   remote.ts, supabase.ts  Supabase queries and client
+  ai/context.ts         What the model sees: rules, date and board
+  ai/tools.ts           Tools the model may call, and the checks on each call
+  ai/agent.ts           The loop: ask, run tools, send results back
+  ai/openrouter.ts      OpenRouter requests, streaming and errors
+  ai/session.ts         Conversation state behind the chat panel
   types.ts, seed.ts     Data model, labels, demo board
   utils.ts, ui.tsx      Helpers (due dates, click-outside), count-up
   components/
@@ -101,6 +111,7 @@ src/
     Palette.tsx         Command palette
     Insights.tsx        Insights panel
     Shortcuts.tsx       Keyboard cheat sheet
+    Chat.tsx            Assistant panel (full screen on phones)
     AuthGate.tsx        Login screen and first load
     ConflictDialog.tsx  Choose between device and cloud versions
     Skeletons.tsx       Loading placeholders

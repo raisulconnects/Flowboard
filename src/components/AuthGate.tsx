@@ -4,6 +4,7 @@ import { LayoutGrid } from 'lucide-react'
 import { AUTH_KEY, supabase } from '../supabase'
 import { loadBoard } from '../storage'
 import { cachedUser, clearLocal, sync } from '../sync'
+import { clearSettings } from '../ai/settings'
 import { remote } from '../remote'
 
 const hasSavedSession = () => { try { return !!localStorage.getItem(AUTH_KEY) } catch { return false } }
@@ -33,6 +34,7 @@ export function AuthGate({ children }: { children: (user: string, signOut: () =>
     await supabase.auth.signOut({ scope: 'local' })
     setUser(null)
     clearLocal()
+    clearSettings()
   }, [])
 
   if (checking) return <Splash />

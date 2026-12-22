@@ -98,7 +98,8 @@ kbd { font: 600 10.5px var(--font); padding: 2px 6px; border-radius: 5px; backgr
 
 /* board */
 .board { flex: 1; min-height: 0; display: flex; align-items: flex-start; gap: 16px; padding: 20px 24px 24px; overflow-x: auto; overflow-y: hidden; transition: margin .4s cubic-bezier(.2,.8,.2,1); }
-.board.with-insights { margin-right: 396px; }
+.board.with-insights { margin-right: 396px; } .board.with-chat { margin-right: 416px; }
+.ask-fab { display: none; }
 .board { --fl: 0px; --fr: 0px; } .board.more-left { --fl: 40px; } .board.more-right { --fr: 56px; }
 .board.more-left, .board.more-right { mask-image: linear-gradient(to right, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent); }
 .column-slot { flex: 1 0 248px; min-width: 0; max-width: 340px; max-height: 100%; display: flex; flex-direction: column; }
@@ -280,7 +281,7 @@ select.field option { background: var(--bg2); color: var(--text); }
 @media (max-width: 900px) {
   .topbar { flex-wrap: wrap; }
   .search, .search:focus-within { width: 100%; order: 3; flex: 1 1 100%; }
-  .modal-body { grid-template-columns: 1fr; } .board.with-insights { margin-right: 0; }
+  .modal-body { grid-template-columns: 1fr; } .board.with-insights, .board.with-chat { margin-right: 0; }
   .insights { left: 16px; width: auto; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01ms !important; animation: none !important; } }
@@ -338,7 +339,10 @@ select.field option { background: var(--bg2); color: var(--text); }
   .sheet-handle { display: block; width: 44px; height: 5px; border-radius: 9px; background: var(--border-2); margin: 6px auto 10px; touch-action: none; cursor: grab; padding: 0; }
   .modal-body { gap: 4px; }
   .insights { inset: auto 0 0 0; width: auto; max-height: 82dvh; margin: 0; border-radius: 22px 22px 0 0; }
-  .toasts { bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .toasts { bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .actions .ask { display: none; }
+  .ask-fab { display: inline-flex; position: fixed; z-index: 50; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); height: 50px; padding: 0 20px 0 17px; border-radius: 25px; font-size: 15px; box-shadow: 0 10px 28px -8px rgba(0,0,0,.55); }
+  body.dragging .ask-fab { opacity: 0; pointer-events: none; }
   .cheat-grid { grid-template-columns: 1fr; }
 }
 

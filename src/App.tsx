@@ -7,7 +7,7 @@ import {
 import { SortableContext, horizontalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import {
-  BarChart3, Keyboard, Download, Filter, LayoutGrid, Moon, Plus, RotateCcw, Redo2, Search, Sparkles, Sun, Trash2, Undo2, Upload, X, Columns3, Menu, PartyPopper, LogOut,
+  BarChart3, Keyboard, Download, Filter, LayoutGrid, Moon, Plus, RotateCcw, Redo2, Search, Sparkles, Sun, Trash2, Undo2, Upload, X, Columns3, Menu, PartyPopper, LogOut, MessageCircle,
 } from 'lucide-react'
 import { useBoard } from './store'
 import { LABELS, PRIORITIES, type Board, type Card, type Priority } from './types'
@@ -17,6 +17,8 @@ import { CardView } from './components/Card'
 import type { Cmd } from './components/Palette'
 import { sanitizeBoard } from './storage'
 import { MOD } from './utils'
+import { ChatSession } from './ai/session'
+import { AskButton } from './components/AskButton'
 import { ConflictDialog } from './components/ConflictDialog'
 import { ModalSkeleton, PanelSkeleton } from './components/Skeletons'
 
@@ -24,6 +26,7 @@ import { ModalSkeleton, PanelSkeleton } from './components/Skeletons'
 const CardModal = lazy(() => import('./components/CardModal'))
 const Palette = lazy(() => import('./components/Palette'))
 const Insights = lazy(() => import('./components/Insights'))
+const Chat = lazy(() => import('./components/Chat'))
 const Shortcuts = lazy(() => import('./components/Shortcuts'))
 
 const buzz = (p: number | number[]) => { try { navigator.vibrate?.(p) } catch { /* unsupported */ } }
@@ -85,6 +88,22 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
   const [palette, setPalette] = useState(false)
   const [insights, setInsights] = useState(false)
   const [help, setHelp] = useState(false)
+  const [chat, setChat] = useState(false)
+  const [session] = useState(() => new ChatSession())
+  useLayoutEffect(() => {
+    session.attach({
+      getBoard: () => boardRef.current, dispatch,
+      onChanged: (ids) => requestAnimationFrame(() => requestAnimationFrame(() => { // light up what the assistant touched
+        const ring = getComputedStyle(document.documentElement).getPropertyValue('--accent')
+        const lit = { boxShadow: `0 0 0 2px ${ring}, 0 0 22px ${ring}` }
+        ids.forEach((id) => document.querySelector(`[data-card-id="${id}"] .card`)?.animate([lit, { ...lit, offset: 0.4 }, { boxShadow: '0 0 0 2px transparent, 0 0 22px transparent' }], 1600))
+      })),
+    })
+  }, [session, dispatch])
+  useEffect(() => () => session.stop(), [session])
+  // the two side panels share one spot
+  const toggleInsights = useCallback(() => { setChat(false); setInsights((v) => !v) }, [])
+  const toggleChat = useCallback(() => { setInsights(false); setChat((v) => !v) }, [])
   const [live, setLive] = useState('')
   const [composer, setComposer] = useState<string | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
@@ -306,12 +325,13 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
       if (e.key === '?') { e.preventDefault(); setHelp((v) => !v); return }
       if (e.key === '/') { e.preventDefault(); searchRef.current?.focus() }
       if (e.key.toLowerCase() === 'n' && boardRef.current.columns[0]) { e.preventDefault(); setComposer(boardRef.current.columns[0].id) }
-      if (e.key.toLowerCase() === 'i') setInsights((v) => !v)
-      if (e.key === 'Escape' && !e.defaultPrevented) setInsights(false)
+      if (e.key.toLowerCase() === 'i') toggleInsights()
+      if (e.key.toLowerCase() === 'c') { e.preventDefault(); toggleChat() }
+      if (e.key === 'Escape' && !e.defaultPrevented) { setInsights(false); setChat(false) }
     }
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
-  }, [dispatch])
+  }, [dispatch, toggleInsights, toggleChat])
 
   // ---------- derived ----------
   const matched = filtering ? board.columns.flatMap((c) => c.cardIds).filter((id) => matches(board.cards[id])) : []
@@ -364,7 +384,8 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
       { id: 'new', group: 'Actions', label: 'New card', hint: 'N', icon: ic(<Plus size={15} />), run: () => setComposer(board.columns[0]?.id ?? null) },
       { id: 'col', group: 'Actions', label: 'New column', icon: ic(<Columns3 size={15} />), run: () => setAddingCol(true) },
       { id: 'help', group: 'Actions', label: 'Keyboard shortcuts', hint: '?', icon: ic(<Keyboard size={15} />), run: () => setHelp(true) },
-      { id: 'ins', group: 'Actions', label: 'Toggle insights', hint: 'I', icon: ic(<BarChart3 size={15} />), run: () => setInsights((v) => !v) },
+      { id: 'ins', group: 'Actions', label: 'Toggle insights', hint: 'I', icon: ic(<BarChart3 size={15} />), run: toggleInsights },
+      { id: 'chat', group: 'Actions', label: 'Ask AI', hint: 'C', icon: ic(<MessageCircle size={15} />), run: toggleChat },
       { id: 'theme', group: 'Actions', label: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme', icon: ic(theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />), run: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')) },
       { id: 'undo', group: 'Actions', label: 'Undo', hint: `${MOD} Z`, icon: ic(<Undo2 size={15} />), run: () => dispatch({ t: 'undo' }) },
       { id: 'redo', group: 'Actions', label: 'Redo', hint: `${MOD} Shift Z`, icon: ic(<Redo2 size={15} />), run: () => dispatch({ t: 'redo' }) },
@@ -431,7 +452,7 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
             <span className="vr" />
             <button className="icon-btn" disabled={!canUndo} onClick={() => dispatch({ t: 'undo' })} aria-label="Undo" title={`Undo (${MOD}+Z)`}><Undo2 size={17} /></button>
             <button className="icon-btn" disabled={!canRedo} onClick={() => dispatch({ t: 'redo' })} aria-label="Redo" title="Redo" data-hide-sm><Redo2 size={17} /></button>
-            <button className={`icon-btn ${insights ? 'active' : ''}`} onClick={() => setInsights((v) => !v)} aria-label="Insights" aria-expanded={insights} title="Insights (I)"><BarChart3 size={17} /></button>
+            <button className={`icon-btn ${insights ? 'active' : ''}`} onClick={toggleInsights} aria-label="Insights" aria-expanded={insights} title="Insights (I)"><BarChart3 size={17} /></button>
             <button className="icon-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label="Toggle theme" title="Toggle theme" data-hide-sm>
               <AnimatePresence mode="wait" initial={false}>
                 <motion.span key={theme} initial={{ rotate: -90, scale: 0, opacity: 0 }} animate={{ rotate: 0, scale: 1, opacity: 1 }} exit={{ rotate: 90, scale: 0, opacity: 0 }} transition={{ duration: 0.2 }} style={{ display: 'grid' }}>
@@ -439,6 +460,7 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
                 </motion.span>
               </AnimatePresence>
             </button>
+            <AskButton session={session} open={chat} onClick={toggleChat} />
             <button className="btn kbd-btn" onClick={() => setPalette(true)}><Menu size={15} />Commands<kbd>{MOD} K</kbd></button>
             <button className="icon-btn menu-btn" onClick={() => setPalette(true)} aria-label="All commands" title="All commands"><Menu size={18} /></button>
           </div>
@@ -475,7 +497,7 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
           autoScroll={{ acceleration: 14, interval: 8, threshold: { x: 0.14, y: 0.18 } }}
           onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={onDragCancel}
         >
-          <main ref={mainRef} onScroll={markOverflow} id="board" aria-label="Board columns" onKeyDown={onBoardKey} className={`board ${insights ? 'with-insights' : ''}`}>
+          <main ref={mainRef} onScroll={markOverflow} id="board" aria-label="Board columns" onKeyDown={onBoardKey} className={`board ${insights ? 'with-insights' : ''} ${chat ? 'with-chat' : ''}`}>
 
               <SortableContext items={board.columns.map((c) => c.id)} strategy={horizontalListSortingStrategy}>
                 {board.columns.map((col, i) => (
@@ -514,6 +536,10 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
 
       <Suspense fallback={<PanelSkeleton />}>
       <AnimatePresence>{insights && <Insights board={board} onClose={() => setInsights(false)} />}</AnimatePresence>
+      </Suspense>
+      {!chat && <AskButton session={session} open={false} onClick={toggleChat} floating />}
+      <Suspense fallback={null}>
+      <AnimatePresence>{chat && <Chat session={session} board={board} undoTarget={undoTarget} onOpenCard={open} onClose={() => setChat(false)} />}</AnimatePresence>
       </Suspense>
       <Suspense fallback={<ModalSkeleton />}>
       <AnimatePresence>

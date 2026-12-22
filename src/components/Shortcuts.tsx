@@ -7,7 +7,7 @@ import { MOD as M, useFocusTrap } from '../utils'
 const GROUPS: { title: string; rows: [string[], string][] }[] = [
   { title: 'General', rows: [
     [[M, 'K'], 'Command palette'], [['N'], 'New card in first column'], [['/'], 'Search cards'],
-    [['I'], 'Toggle insights'], [['?'], 'This cheat sheet'], [[M, 'Z'], 'Undo'], [[M, 'Shift', 'Z'], 'Redo'],
+    [['C'], 'Ask AI'], [['I'], 'Toggle insights'], [['?'], 'This cheat sheet'], [[M, 'Z'], 'Undo'], [[M, 'Shift', 'Z'], 'Redo'],
   ] },
   { title: 'Move around', rows: [
     [['↑', '↓'], 'Previous / next card'], [['←', '→'], 'Card in the neighbouring column'], [['E'], 'Open focused card'],

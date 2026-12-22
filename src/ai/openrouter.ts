@@ -45,6 +45,20 @@ export async function checkKey(key: string): Promise<{ used: number; limit: numb
   return typeof d?.used === 'number' && typeof d?.limit === 'number' ? { used: d.used, limit: d.limit } : null
 }
 
+export interface Model { id: string; name: string }
+export const AUTO_MODEL: Model = { id: 'openrouter/free', name: 'Automatic' }
+
+/** Free models that support tool calls. Public list, so no key is sent. */
+export async function listModels(): Promise<Model[]> {
+  const res = await fetch(API + '/models')
+  if (!res.ok) throw toError(res.status, null)
+  const { data } = await res.json()
+  return (data as Record<string, any>[])
+    .filter((m) => m.id.endsWith(':free') && !m.id.startsWith('~') && m.supported_parameters?.includes('tools'))
+    .map((m) => ({ id: m.id, name: String(m.name ?? m.id).replace(/\s*\(free\)$/i, '').replace(/^[^:]{1,30}:\s*/, '') }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
+
 /** Splits a server-sent event stream into its JSON messages. Network chunks can cut a line anywhere, so keep the unfinished end. */
 async function* readEvents(res: Response): AsyncGenerator<Record<string, any>> {
   const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader()
