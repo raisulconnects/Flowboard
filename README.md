@@ -78,12 +78,21 @@ Press `?` in the app to see this list.
 - On phones the board shows one column at a time and snaps as you swipe. The card editor and insights open as bottom sheets (swipe down to close).
 - Buttons grow to 44px on touch devices.
 
+## Desktop app
+
+The Windows app lives in its own project, `Kanban Board PC App`, and shows this same UI. This project only holds the parts both share:
+
+- `src/desktop.ts` describes what the desktop app offers the page. In a browser it is undefined and everything below is off.
+- **Reminders** (`src/reminders.ts`): on the due day, the day before, at the due time, and a daily overdue summary. Each can be switched off in **Settings** (account menu), and a card can have its own reminder. Reminders missed while the computer was off appear at the next start.
+- **Quick add** from any app with a global shortcut, `Ctrl Alt N` unless you change it in Settings.
+- Reminder settings are kept per device (`flowboard.reminders`). Due times and a card's own reminder are part of the board and sync.
+
 ## Data and reliability
 
 - The board lives in the Supabase table `boards` (one row per user, protected by row-level security). `localStorage` keeps a copy under `flowboard.v1`, so the app opens at once and works offline; edits upload when the connection returns.
 - The first login uploads the board already in this browser. If a device and the cloud both changed, the app asks which version to keep.
 - **Log out** (account menu) removes the local copy, and refuses while changes are still waiting to upload.
-- The OpenRouter key and chosen model stay in `localStorage` under `flowboard.ai`. They are never uploaded or exported, and logging out removes them. Messages and card text go to the chosen model. The chat itself is kept only until reload.
+- The OpenRouter key and chosen model stay on this device: in `localStorage` under `flowboard.ai`, except that the desktop app encrypts the key with your operating system account. They are never uploaded or exported, and logging out removes them. Messages and card text go to the chosen model. The chat itself is kept only until reload.
 - To use another Supabase project, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` (publishable key only) in `.env.local`.
 - Saved data and imported files are validated and repaired on load (`src/storage.ts`). Corrupt data falls back to the demo board instead of crashing; imports over 5 MB are rejected.
 - Saves are debounced and flushed when the tab is hidden or closed. A banner appears if the browser refuses to store data.
@@ -100,6 +109,9 @@ src/
   storage.ts            Load/save, validation and repair of untrusted data
   sync.ts, useSync.ts   Cloud sync rules (versions, conflicts) and when they run
   remote.ts, supabase.ts  Supabase queries and client
+  reminders.ts          Which reminders are due, and when
+  desktop.ts, useDesktop.ts  Connection to the desktop app
+  desktop.css, shortcut.ts   Its title bar, settings and shortcut recorder
   ai/context.ts         What the model sees: rules, date and board
   ai/tools.ts           Tools the model may call, and the checks on each call
   ai/agent.ts           The loop: ask, run tools, send results back
@@ -116,6 +128,7 @@ src/
     Shortcuts.tsx       Keyboard cheat sheet
     Chat.tsx            Assistant panel (full screen on phones)
     LabelsDialog.tsx    Label editor
+    SettingsDialog.tsx  Reminders, shortcut and startup (desktop app)
     AccountMenu.tsx     Theme, labels, import/export, log out
     AuthGate.tsx        Login screen and first load
     ConflictDialog.tsx  Choose between device and cloud versions

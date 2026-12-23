@@ -11,7 +11,7 @@ export default function Insights({ board, onClose }: { board: Board; onClose: ()
   const doneIds = new Set(board.columns.filter((c) => c.isDone).flatMap((c) => c.cardIds))
   const total = cards.length
   const done = cards.filter((c) => doneIds.has(c.id)).length
-  const overdue = cards.filter((c) => !doneIds.has(c.id) && (dueInfo(c.due)?.diff ?? 0) < 0 && c.due).length
+  const overdue = cards.filter((c) => !doneIds.has(c.id) && dueInfo(c.due, false, c.dueTime)?.tone === 'late').length
   const week = cards.filter((c) => c.completedAt && now - c.completedAt < 7 * 864e5).length
   const pct = total ? Math.round((done / total) * 100) : 0
   const R = 46, C = 2 * Math.PI * R

@@ -15,7 +15,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
     return (
       <div className="crash" role="alert">
         <h1>Something went wrong</h1>
-        <p>Your board is stored safely in this browser. Try reloading; if the problem persists, download a backup and load the cloud copy instead. That drops any changes not uploaded yet.</p>
+        <p>Your board is stored safely on this device. Try reloading; if the problem persists, download a backup and load the cloud copy instead. That drops any changes not uploaded yet.</p>
         <pre>{this.state.error.message}</pre>
         <div>
           <button className="btn primary" onClick={() => location.reload()}>Reload</button>

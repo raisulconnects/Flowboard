@@ -7,9 +7,11 @@ import {
 import { SortableContext, horizontalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import {
-  BarChart3, Keyboard, Download, Filter, Moon, Plus, RotateCcw, Redo2, Search, Sparkles, Sun, Trash2, Undo2, Upload, X, Columns3, PartyPopper, FilePlus2, LogOut, Tags, MessageCircle,
+  BarChart3, Keyboard, Download, Filter, Moon, Plus, RotateCcw, Redo2, Search, Sparkles, Sun, Trash2, Undo2, Upload, X, Columns3, PartyPopper, FilePlus2, LogOut, Tags, MessageCircle, Settings,
 } from 'lucide-react'
 import { useBoard } from './store'
+import { desktop } from './desktop'
+import { useDesktop } from './useDesktop'
 import { PRIORITIES, type Board, type Card, type Priority } from './types'
 import { emptyBoard, seedBoard } from './seed'
 import { LabelColors } from './labels'
@@ -31,6 +33,7 @@ const Palette = lazy(() => import('./components/Palette'))
 const Insights = lazy(() => import('./components/Insights'))
 const Chat = lazy(() => import('./components/Chat'))
 const LabelsDialog = lazy(() => import('./components/LabelsDialog'))
+const SettingsDialog = lazy(() => import('./components/SettingsDialog'))
 const Shortcuts = lazy(() => import('./components/Shortcuts'))
 
 const buzz = (p: number | number[]) => { try { navigator.vibrate?.(p) } catch { /* unsupported */ } }
@@ -102,6 +105,8 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
   const [help, setHelp] = useState(false)
   const [editLabels, setEditLabels] = useState(false)
   const closeLabels = useCallback(() => setEditLabels(false), [])
+  const [settings, setSettings] = useState(false)
+  const closeSettings = useCallback(() => setSettings(false), [])
   const [chat, setChat] = useState(false)
   const [session] = useState(() => new ChatSession())
   useLayoutEffect(() => {
@@ -166,6 +171,13 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
   }
   const startEmpty = () => replaceBoard(emptyBoard(boardRef.current.labels), 'Started an empty board')
   const open = useCallback((id: string) => { lastFocus.current = document.activeElement as HTMLElement; setOpenId(id) }, [])
+  /** From a notification: nothing else may stay on top of the card. */
+  const showCard = useCallback((id: string) => {
+    ;(document.activeElement as HTMLElement | null)?.blur?.() // a card that is open now saves its text first
+    setPalette(false); setHelp(false); setEditLabels(false); setSettings(false)
+    open(id)
+  }, [open])
+  const { prefs, setPrefs } = useDesktop({ board, theme, conflict: !!conflict, dispatch, syncNow, openCard: showCard, toast })
 
   // ---------- drag & drop ----------
   const sensors = useSensors(
@@ -341,7 +353,7 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
 
   // ---------- keyboard ----------
   const dialogOpen = useRef(false)
-  useLayoutEffect(() => { dialogOpen.current = help || editLabels || !!conflict || !!(openId && board.cards[openId]) })
+  useLayoutEffect(() => { dialogOpen.current = help || editLabels || settings || !!conflict || !!(openId && board.cards[openId]) })
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey
@@ -418,6 +430,7 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
       { id: 'exp', group: 'Board', label: 'Export board as JSON', icon: ic(<Download size={15} />), run: exportJson },
       { id: 'imp', group: 'Board', label: 'Import board from JSON', icon: ic(<Upload size={15} />), run: importJson },
       { id: 'labels', group: 'Board', label: 'Edit labels', icon: ic(<Tags size={15} />), run: () => setEditLabels(true) },
+      ...(desktop ? [{ id: 'settings', group: 'Actions', label: 'Settings', icon: ic(<Settings size={15} />), run: () => setSettings(true) }] : []),
       { id: 'empty', group: 'Board', label: 'Start with an empty board', icon: ic(<FilePlus2 size={15} />), run: startEmpty },
       { id: 'reset', group: 'Board', label: 'Reset to demo board', icon: ic(<RotateCcw size={15} />), run: () => replaceBoard(seedBoard(), 'Demo board restored') },
       { id: 'logout', group: 'Account', label: 'Log out', icon: ic(<LogOut size={15} />), run: logOut },
@@ -481,7 +494,7 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
             <AskButton session={session} open={chat} onClick={toggleChat} />
             <button className="btn primary new-card" onClick={newCard} disabled={!board.columns.length} aria-label="New card" title="New card (N)" data-hide-sm><Plus size={16} /><span className="lbl">New card</span></button>
             <AccountMenu
-              theme={theme} cardCount={total} onTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} onLabels={() => setEditLabels(true)}
+              theme={theme} cardCount={total} onTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} onLabels={() => setEditLabels(true)} onSettings={desktop && (() => setSettings(true))}
               onInsights={toggleInsights} onCommands={() => setPalette(true)} onImport={importJson} onExport={exportJson} onEmpty={startEmpty} onLogOut={logOut}
             />
           </div>
@@ -570,6 +583,10 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
           <CardModal key={openId} board={board} id={openId} dispatch={dispatch} onClose={() => { setOpenId(null); setTimeout(() => lastFocus.current?.focus?.(), 0) }} onDelete={deleteCard} onEditLabels={() => setEditLabels(true)} />
         )}
       </AnimatePresence>
+      </Suspense>
+      {/* on its own: loading it must not freeze the palette that opened it */}
+      <Suspense fallback={null}>
+      <AnimatePresence>{settings && <SettingsDialog prefs={prefs} onPrefs={setPrefs} onClose={closeSettings} />}</AnimatePresence>
       </Suspense>
       <Suspense fallback={null}>
       <AnimatePresence>{palette && <Palette cmds={cmds} onClose={() => setPalette(false)} />}</AnimatePresence>

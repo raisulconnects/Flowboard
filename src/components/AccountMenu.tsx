@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { BarChart3, CircleUser, Download, FilePlus2, LogOut, Menu, Moon, Sun, Tags, Upload } from 'lucide-react'
+import { BarChart3, CircleUser, Download, FilePlus2, LogOut, Menu, Moon, Settings, Sun, Tags, Upload } from 'lucide-react'
 import { supabase } from '../supabase'
 import { MOD } from '../utils'
 
 interface Props {
   theme: 'dark' | 'light'; cardCount: number
   onTheme: () => void; onLabels: () => void; onInsights: () => void; onCommands: () => void
+  /** Desktop app only. */
+  onSettings?: () => void
   onImport: () => void; onExport: () => void; onEmpty: () => void; onLogOut: () => void
 }
 
@@ -51,6 +53,7 @@ export function AccountMenu(p: Props) {
             <button onClick={run(p.onCommands)}><Menu size={15} />All commands<kbd>{MOD} K</kbd></button>
             <button onClick={p.onTheme}>{p.theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}{p.theme === 'dark' ? 'Light theme' : 'Dark theme'}</button>
             <button onClick={run(p.onLabels)}><Tags size={15} />Edit labels</button>
+            {p.onSettings && <button onClick={run(p.onSettings)}><Settings size={15} />Settings</button>}
             <hr />
             <button onClick={run(p.onExport)}><Download size={15} />Export board</button>
             <button onClick={run(p.onImport)}><Upload size={15} />Import board</button>

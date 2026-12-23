@@ -1,12 +1,37 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { motion, useDragControls } from 'motion/react'
-import { CalendarDays, Plus, Pencil, Trash2, X, Tag, Flag, ListChecks, AlignLeft, Columns3 } from 'lucide-react'
-import { PRIORITIES, type Board } from '../types'
+import { Bell, CalendarDays, Clock, Plus, Pencil, Trash2, X, Tag, Flag, ListChecks, AlignLeft, Columns3 } from 'lucide-react'
+import { PRIORITIES, type Board, type Remind } from '../types'
+import { desktop } from '../desktop'
 import type { Action } from '../store'
 import { uid } from '../seed'
 import { useFocusTrap } from '../utils'
 
 interface Props { board: Board; id: string; dispatch: (a: Action) => void; onClose: () => void; onDelete: (id: string) => void; onEditLabels: () => void }
+
+/**
+ * A native date or time input that saves complete values only. While a value is half typed the browser reports '',
+ * which must neither clear the card nor be overwritten, so the input keeps its own text and clearing waits for blur.
+ */
+function WhenInput({ type, value, onSave, labelledBy }: { type: 'date' | 'time'; value?: string; onSave: (v: string | undefined) => void; labelledBy: string }) {
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (input.current && input.current.value !== (value ?? '')) input.current.value = value ?? '' }, [value])
+  return (
+    <input
+      ref={input} type={type} className="field" aria-labelledby={labelledBy} defaultValue={value ?? ''} max={type === 'date' ? '9999-12-31' : undefined}
+      onChange={(e) => {
+        const v = e.target.value
+        if (v && v !== value && (type === 'time' || v >= '1000')) onSave(v) // "0002-…" is a year still being typed
+      }}
+      onBlur={(e) => {
+        const el = e.target
+        if (el.value === (value ?? '') && !el.validity.badInput) return
+        if (!el.value && !el.validity.badInput) onSave(undefined)
+        else el.value = value ?? ''
+      }}
+    />
+  )
+}
 
 export default function CardModal({ board, id, dispatch, onClose, onDelete, onEditLabels }: Props) {
   const sheet = useState(() => matchMedia('(max-width: 700px)').matches)[0]
@@ -27,6 +52,9 @@ export default function CardModal({ board, id, dispatch, onClose, onDelete, onEd
 
   if (!card || !col) return null
   const up = (patch: Partial<typeof card>) => dispatch({ t: 'updateCard', id, patch })
+  // the time and reminder mean nothing without a date, so they go in the same undo step
+  const setDue = (due?: string) => up(due ? { due } : { due, dueTime: undefined, remind: undefined })
+  const setTime = (dueTime?: string) => up(!dueTime && (card.remind === '10m' || card.remind === '1h') ? { dueTime, remind: undefined } : { dueTime })
   const saveText = () => {
     const t = title.trim() || card.title
     if (t !== card.title || desc !== card.description) up({ title: t, description: desc })
@@ -107,9 +135,28 @@ export default function CardModal({ board, id, dispatch, onClose, onDelete, onEd
 
             <h4 id="f-due"><CalendarDays size={14} />Due date</h4>
             <div className="due-row">
-              <input type="date" className="field" aria-labelledby="f-due" value={card.due ?? ''} onChange={(e) => up({ due: e.target.value || undefined })} />
-              {card.due && <button className="icon-btn sm" onClick={() => up({ due: undefined })} aria-label="Clear date"><X size={14} /></button>}
+              <WhenInput type="date" labelledBy="f-due" value={card.due} onSave={setDue} />
+              {card.due && <button className="icon-btn sm" onClick={() => setDue(undefined)} aria-label="Clear date"><X size={14} /></button>}
             </div>
+
+            {card.due && <>
+              <h4 id="f-time"><Clock size={14} />Due time</h4>
+              <div className="due-row">
+                <WhenInput type="time" labelledBy="f-time" value={card.dueTime} onSave={setTime} />
+                {card.dueTime && <button className="icon-btn sm" onClick={() => setTime(undefined)} aria-label="Clear time"><X size={14} /></button>}
+              </div>
+
+              <h4 id="f-remind"><Bell size={14} />Reminder</h4>
+              <select className="field" aria-labelledby="f-remind" aria-describedby={desktop ? undefined : 'f-remind-hint'} value={card.remind ?? ''} onChange={(e) => up({ remind: (e.target.value || undefined) as Remind | undefined })}>
+                <option value="">Use my reminder settings</option>
+                <option value="at">{card.dueTime ? 'At the due time' : 'On the day'}</option>
+                {(card.dueTime || card.remind === '10m') && <option value="10m">10 minutes before</option>}
+                {(card.dueTime || card.remind === '1h') && <option value="1h">1 hour before</option>}
+                <option value="1d">1 day before</option>
+                <option value="none">None</option>
+              </select>
+              {!desktop && <p className="field-hint" id="f-remind-hint">Reminders arrive through the desktop app.</p>}
+            </>}
 
             <div className="meta-foot">
               <span>Created {new Date(card.createdAt).toLocaleDateString()}</span>

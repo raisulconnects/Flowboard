@@ -12,7 +12,7 @@ export function describeBoard(b: Board) {
       cards: c.cardIds.map((id) => {
         const k = b.cards[id]
         return {
-          id, title: k.title, priority: k.priority, due: k.due,
+          id, title: k.title, priority: k.priority, due: k.due, due_time: k.dueTime, reminder: k.remind,
           description: k.description ? clip(k.description, 300) : undefined,
           labels: k.labels.length ? k.labels : undefined,
           subtasks: k.subtasks.length ? k.subtasks.map((s) => ({ id: s.id, text: s.text, done: s.done })) : undefined,
@@ -26,7 +26,7 @@ export function describeBoard(b: Board) {
 export function systemPrompt(b: Board, now = new Date()) {
   const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
   return `You are the assistant inside Flowboard, a personal Kanban board with one user.
-Today is ${now.toLocaleDateString('en-US', { weekday: 'long' })}, ${today}.
+Today is ${now.toLocaleDateString('en-US', { weekday: 'long' })}, ${today}. The local time is ${pad(now.getHours())}:${pad(now.getMinutes())}.
 
 Rules:
 - To change the board you must call tools. Never say something changed unless a tool result confirms it.

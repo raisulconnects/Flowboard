@@ -1,7 +1,11 @@
-import { DEFAULT_LABELS, type Board, type Card, type Column, type Label, type Priority } from './types'
+import { DEFAULT_LABELS, type Board, type Card, type Column, type Label, type Priority, type Remind } from './types'
 
 export const STORAGE_KEY = 'flowboard.v1'
 const PRIORITIES: Priority[] = ['low', 'medium', 'high', 'urgent']
+
+const REMINDS: Remind[] = ['none', 'at', '10m', '1h', '1d']
+export const isTime = (v: unknown): v is string => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)
+export const isRemind = (v: unknown): v is Remind => REMINDS.includes(v as Remind)
 
 export const newId = () =>
   (globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36)).slice(0, 12)
@@ -25,6 +29,8 @@ export function sanitizeBoard(input: unknown): Board | null {
       priority: PRIORITIES.includes(raw.priority as Priority) ? (raw.priority as Priority) : 'medium',
       labels: strArr(raw.labels),
       due,
+      dueTime: due && isTime(raw.dueTime) ? raw.dueTime : undefined,
+      remind: due && isRemind(raw.remind) ? raw.remind : undefined,
       subtasks: (Array.isArray(raw.subtasks) ? raw.subtasks : []).filter(isObj).slice(0, 100).map((s) => ({
         id: str(s.id, newId(), 40), text: str(s.text, '', 300), done: s.done === true,
       })),

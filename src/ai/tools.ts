@@ -1,10 +1,15 @@
 import { PRIORITIES, type Board, type Card, type Priority } from '../types'
 import { apply, type Action } from '../store'
 import { uid } from '../seed'
+import { isRemind, isTime } from '../storage'
 
 // ---------- 1. The menu: what we tell the model it can call ----------
 
 const priority = { type: 'string', enum: PRIORITIES.map((p) => p.id) }
+const reminder = {
+  type: 'string', enum: ['default', 'none', 'at', '10m', '1h', '1d'],
+  description: 'When to remind, relative to when the card is due. default: the user\'s reminder settings; at: when it is due. Needs a due date; 10m and 1h also need due_time',
+}
 const strings = { type: 'array', items: { type: 'string' } }
 const obj = (properties: Record<string, unknown>, required: string[]) => ({ type: 'object', properties, required, additionalProperties: false })
 const tool = (name: string, description: string, parameters: object) => ({ type: 'function' as const, function: { name, description, parameters } })
@@ -18,7 +23,8 @@ export const toolsFor = (board: Board) => {
     cards: {
       type: 'array', items: obj({
         title: { type: 'string' }, column_id: { type: 'string' }, description: { type: 'string' }, priority, labels,
-        due: { type: 'string', description: 'YYYY-MM-DD' }, subtasks: { ...strings, description: 'Subtask texts' },
+        due: { type: 'string', description: 'YYYY-MM-DD' }, due_time: { type: 'string', description: 'HH:MM, 24-hour local time. Needs a due date' }, reminder,
+        subtasks: { ...strings, description: 'Subtask texts' },
       }, ['title', 'column_id']),
     },
   }, ['cards'])),
@@ -27,7 +33,8 @@ export const toolsFor = (board: Board) => {
       type: 'array', items: obj({
         id: { type: 'string' }, title: { type: 'string' }, description: { type: 'string' }, priority,
         labels: { ...labels, description: 'Replaces all labels on the card' },
-        due: { type: 'string', description: 'YYYY-MM-DD, or an empty string to remove the date' },
+        due: { type: 'string', description: 'YYYY-MM-DD, or an empty string to remove the date, its time and its reminder' },
+        due_time: { type: 'string', description: 'HH:MM, 24-hour local time, or an empty string to remove the time' }, reminder,
         add_subtasks: { ...strings, description: 'Subtask texts to add' },
         set_subtasks: { type: 'array', description: 'Tick or untick existing subtasks', items: obj({ id: { type: 'string' }, done: { type: 'boolean' } }, ['id', 'done']) },
       }, ['id']),
@@ -65,8 +72,8 @@ function isDate(v: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(+d) && d.toISOString().startsWith(v)
 }
 
-/** Reads the fields that create and update share. Bad values are reported, never saved. */
-function readFields(board: Board, raw: Obj, where: string, errors: string[]): Partial<Card> {
+/** Reads the fields that create and update share. Bad values are reported, never saved. `card` is the card being edited. */
+function readFields(board: Board, raw: Obj, where: string, errors: string[], card?: Card): Partial<Card> {
   const out: Partial<Card> = {}
   if (raw.title !== undefined) {
     const t = text(raw.title, 300)
@@ -88,6 +95,26 @@ function readFields(board: Board, raw: Obj, where: string, errors: string[]): Pa
     if (typeof raw.due === 'string' && isDate(raw.due)) out.due = raw.due
     else errors.push(`${where}: "${raw.due}" is not a valid YYYY-MM-DD date`)
   }
+
+  // a time needs a date, and some reminders need a time: check against the card as it will be
+  const due = 'due' in out ? out.due : card?.due
+  if (raw.due_time === '' || raw.due_time === null) out.dueTime = undefined
+  else if (raw.due_time !== undefined) {
+    if (!isTime(raw.due_time)) errors.push(`${where}: "${raw.due_time}" is not a valid HH:MM time`)
+    else if (!due) errors.push(`${where}: due_time needs a due date`)
+    else out.dueTime = raw.due_time
+  }
+  if (!due && card?.dueTime) out.dueTime = undefined
+  const time = 'dueTime' in out ? out.dueTime : card?.dueTime
+  const needsTime = (r: unknown) => r === '10m' || r === '1h'
+  if (raw.reminder === 'default' || raw.reminder === '' || raw.reminder === null) out.remind = undefined
+  else if (raw.reminder !== undefined) {
+    if (!isRemind(raw.reminder)) errors.push(`${where}: unknown reminder "${raw.reminder}"`)
+    else if (!due) errors.push(`${where}: reminder needs a due date`)
+    else if (needsTime(raw.reminder) && !time) errors.push(`${where}: reminder "${raw.reminder}" needs a due_time`)
+    else out.remind = raw.reminder
+  }
+  if (card?.remind && !('remind' in out) && (!due || (needsTime(card.remind) && !time))) out.remind = undefined
   return out
 }
 
@@ -140,7 +167,7 @@ export function runTool(board: Board, name: string, args: string): ToolOutcome {
         const [id] = cardIds([raw.id])
         if (!id) return
         const card = draft.cards[id]
-        const patch = readFields(board, raw, `"${card.title}"`, errors)
+        const patch = readFields(board, raw, `"${card.title}"`, errors, card)
         const added = newSubtasks(raw.add_subtasks)
         const ticks = new Map<unknown, boolean>()
         for (const s of list(raw.set_subtasks)) {

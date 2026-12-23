@@ -31,7 +31,7 @@ interface ViewProps {
 export const CardView = memo(function CardView({ card, done, dim, overlay, placeholder, onOpen, onDelete }: ViewProps) {
   const colors = use(LabelColors)
   const plain = card.priority === 'medium' // the default, so only the others are worth pointing out
-  const due = dueInfo(card.due, done)
+  const due = dueInfo(card.due, done, card.dueTime)
   const P = PIcon[card.priority]
   const total = card.subtasks.length
   const doneCount = card.subtasks.filter((s) => s.done).length

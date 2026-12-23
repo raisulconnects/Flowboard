@@ -2,6 +2,9 @@ export type Priority = 'low' | 'medium' | 'high' | 'urgent'
 
 export interface Subtask { id: string; text: string; done: boolean }
 
+/** When to remind about one card. Left out means the reminder settings apply. */
+export type Remind = 'none' | 'at' | '10m' | '1h' | '1d'
+
 export interface Card {
   id: string
   title: string
@@ -9,6 +12,8 @@ export interface Card {
   priority: Priority
   labels: string[]
   due?: string // yyyy-mm-dd
+  dueTime?: string // HH:MM, local time; only together with `due`
+  remind?: Remind // only together with `due`
   subtasks: Subtask[]
   createdAt: number
   completedAt?: number

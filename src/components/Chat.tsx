@@ -235,7 +235,7 @@ function Confirm({ q, onAnswer }: { q: { summary: string; items: string[] }; onA
 function Welcome({ session, board }: { session: ChatSession; board: Board }) {
   const ideas = useMemo(() => {
     const open = board.columns.filter((c) => !c.isDone).flatMap((c) => c.cardIds.map((id) => board.cards[id]))
-    const overdue = open.filter((c) => (dueInfo(c.due)?.diff ?? 0) < 0).length
+    const overdue = open.filter((c) => dueInfo(c.due, false, c.dueTime)?.tone === 'late').length
     const rank = { urgent: 0, high: 1, medium: 2, low: 3 }
     const big = open.filter((c) => !c.subtasks.length).sort((a, b) => rank[a.priority] - rank[b.priority])[0]
     return [

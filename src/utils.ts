@@ -37,14 +37,17 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>) {
   }, [ref, on])
 }
 
-export function dueInfo(due?: string, done?: boolean) {
+/** `diff` counts whole days. `late` also covers a time that has passed today. */
+export function dueInfo(due?: string, done?: boolean, dueTime?: string) {
   if (!due) return null
   const d = new Date(due + 'T00:00:00')
   const today = new Date(); today.setHours(0, 0, 0, 0)
   const diff = Math.round((d.getTime() - today.getTime()) / 864e5)
-  const label =
+  const at = dueTime ? new Date(`${due}T${dueTime}:00`) : null
+  const day =
     diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday'
       : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-  const tone = done ? 'ok' : diff < 0 ? 'late' : diff <= 2 ? 'soon' : 'calm'
+  const label = at ? `${day}, ${at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : day
+  const tone = done ? 'ok' : diff < 0 || (diff === 0 && at && at.getTime() <= Date.now()) ? 'late' : diff <= 2 ? 'soon' : 'calm'
   return { label, tone, diff }
 }

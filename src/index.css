@@ -275,6 +275,8 @@ select.field option { background: var(--bg2); color: var(--text); }
 .chip.pick:not(.on):hover { background: color-mix(in srgb, var(--c) 15%, transparent); }
 .chip.pick.on { background: color-mix(in srgb, var(--c) 62%, #000); color: #fff; border-color: transparent; }
 .due-row { display: flex; gap: 6px; align-items: center; }
+.due-row .field { flex: 1; min-width: 0; }
+.field-hint { margin-top: 6px; font-size: 12px; line-height: 1.45; color: var(--text-3); }
 .meta-foot { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--text-3); margin: 20px 0 12px; }
 .modal-side .btn.danger { width: 100%; }
 
