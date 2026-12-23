@@ -149,7 +149,21 @@ kbd { font: 600 10.5px var(--font); padding: 2px 6px; border-radius: 5px; backgr
 .account-menu { position: fixed; z-index: 90; width: 250px; max-height: calc(100dvh - 90px); overflow-y: auto; }
 .account-menu p { padding: 8px 10px; font-size: 12.5px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-menu hr { border: 0; border-top: 1px solid var(--border); margin: 6px 4px; } .account-menu svg { flex: none; } .popover .only-sm { display: none; }
-.sync { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; white-space: nowrap; color: var(--text-3); } .sync.failed { color: var(--danger); }
+.sync { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 500; line-height: 18px; white-space: nowrap; color: var(--text-3); }
+.sync.failed { color: var(--danger); font-weight: 600; }
+.sync svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.sync-ring { opacity: .55; transition: opacity .3s; } .sync.saving .sync-ring { opacity: .3; } .sync.failed .sync-ring { opacity: 1; }
+.sync-run { stroke: var(--accent); stroke-dasharray: 1 0; opacity: 0; transition: stroke-dasharray .45s cubic-bezier(.3,.7,.2,1), opacity .4s; }
+.sync.saving .sync-run { stroke-dasharray: .28 .72; }
+.sync:is(.saving, .fresh) .sync-run { opacity: 1; animation: sync-run 1.1s linear infinite; } /* keeps turning while the ring closes, so nothing jumps */
+@keyframes sync-run { to { stroke-dashoffset: -1; } }
+.sync-check { stroke-dasharray: 1; transition: opacity .15s, stroke .4s; }
+.sync.saving .sync-check { opacity: 0; }
+.sync.fresh .sync-check { stroke: var(--accent); animation: sync-check .35s .15s cubic-bezier(.3,.7,.2,1) backwards; }
+@keyframes sync-check { from { stroke-dashoffset: 1; opacity: 0; } }
+.sync-words { display: grid; overflow: hidden; } .sync-words span { grid-area: 1 / 1; transition: transform .35s cubic-bezier(.3,.7,.2,1), opacity .25s; }
+.sync.saved .sync-words span:last-child { opacity: 0; transform: translateY(70%); } .sync.saving .sync-words span:first-child { opacity: 0; transform: translateY(-70%); }
+@media (max-width: 1100px) { .sync-words { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); } }
 .popover kbd { margin-left: auto; }
 .chip-edit { display: inline-flex; align-items: center; gap: 5px; padding: 4px 6px; border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--text-2); } .chip-edit:hover { background: var(--surface-2); color: var(--text); }
 .modal.labels { width: min(460px, 100%); --col: var(--accent); } .labels h2 { font: 700 20px var(--display); }

@@ -7,7 +7,7 @@ import {
 import { SortableContext, horizontalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import {
-  BarChart3, Keyboard, Download, Filter, Moon, Plus, RotateCcw, Redo2, Search, Sparkles, Sun, Trash2, Undo2, Upload, X, Columns3, PartyPopper, Cloud, CloudOff, CloudUpload, FilePlus2, LogOut, Tags, MessageCircle,
+  BarChart3, Keyboard, Download, Filter, Moon, Plus, RotateCcw, Redo2, Search, Sparkles, Sun, Trash2, Undo2, Upload, X, Columns3, PartyPopper, FilePlus2, LogOut, Tags, MessageCircle,
 } from 'lucide-react'
 import { useBoard } from './store'
 import { PRIORITIES, type Board, type Card, type Priority } from './types'
@@ -21,6 +21,7 @@ import { MOD } from './utils'
 import { ChatSession } from './ai/session'
 import { AccountMenu } from './components/AccountMenu'
 import { AskButton } from './components/AskButton'
+import { SyncState } from './components/SyncState'
 import { ConflictDialog } from './components/ConflictDialog'
 import { ModalSkeleton, PanelSkeleton } from './components/Skeletons'
 
@@ -587,11 +588,4 @@ function FlowLine({ board }: { board: Board }) {
       {board.columns.map((c) => <i key={c.id} style={{ flexGrow: c.cardIds.length, '--c': c.color } as React.CSSProperties} />)}
     </div>
   )
-}
-
-/** Just an icon while all is well; it only speaks up when something is wrong. */
-function SyncState({ state }: { state: 'saved' | 'saving' | 'failed' }) {
-  const [Icon, text, title] = state === 'saved' ? [Cloud, 'Saved', 'Everything is saved to the cloud']
-    : state === 'saving' ? [CloudUpload, 'Saving…', 'Saving to the cloud'] : [CloudOff, 'Not synced', 'Some changes are not in the cloud yet']
-  return <span className={`sync ${state}`} title={title}><Icon size={15} /><span className={state === 'failed' ? '' : 'sr-only'}>{text}</span></span>
 }
