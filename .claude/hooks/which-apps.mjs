@@ -57,7 +57,7 @@ try {
 function deny(extra = '') {
   console.log(JSON.stringify({ hookSpecificOutput: {
     hookEventName: 'PreToolUse', permissionDecision: 'deny',
-    permissionDecisionReason: `Blocked by the strict rule in CLAUDE.md: the user has not said which apps this change is for. Call AskUserQuestion with the question exactly "${QUESTION}" and the options "Both web and desktop", "Web only" and "Desktop only", then try again. Do not work around this with another tool.${extra}`,
+    permissionDecisionReason: `Blocked by the strict rule in CLAUDE.md: the user has not said which apps this change is for. Call AskUserQuestion with the question exactly "${QUESTION}" and the options "Both web and desktop (Recommended)", "Web only" and "Desktop only", encourage keeping the apps the same, then try again. Do not work around this with another tool.${extra}`,
   } }))
   process.exit(0)
 }
