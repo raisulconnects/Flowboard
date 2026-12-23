@@ -7,7 +7,7 @@ import {
 import { SortableContext, horizontalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import {
-  BarChart3, Keyboard, Download, Filter, Moon, Plus, RotateCcw, Redo2, Search, Sparkles, Sun, Trash2, Undo2, Upload, X, Columns3, Menu, PartyPopper, Cloud, CloudOff, CloudUpload, FilePlus2, LogOut, Tags, MessageCircle,
+  BarChart3, Keyboard, Download, Filter, Moon, Plus, RotateCcw, Redo2, Search, Sparkles, Sun, Trash2, Undo2, Upload, X, Columns3, PartyPopper, Cloud, CloudOff, CloudUpload, FilePlus2, LogOut, Tags, MessageCircle,
 } from 'lucide-react'
 import { useBoard } from './store'
 import { PRIORITIES, type Board, type Card, type Priority } from './types'
@@ -33,7 +33,6 @@ const LabelsDialog = lazy(() => import('./components/LabelsDialog'))
 const Shortcuts = lazy(() => import('./components/Shortcuts'))
 
 const buzz = (p: number | number[]) => { try { navigator.vibrate?.(p) } catch { /* unsupported */ } }
-import { CountUp } from './ui'
 
 /** `undo` is the board from before the action; Undo is offered only while that is still the latest history step. */
 interface Toast { id: number; msg: string; undo?: Board; icon?: 'party' }
@@ -79,7 +78,8 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
   const label = board.labels.some((l) => l.name === pickedLabel) ? pickedLabel : null // it may have been renamed or deleted
   const labelColors = useMemo(() => Object.fromEntries(board.labels.map((l) => [l.name, l.color])), [board.labels])
   const [showFilters, setShowFilters] = useState(false)
-  const filtering = !!q.trim() || prios.length > 0 || !!label
+  const filterCount = prios.length + (label ? 1 : 0)
+  const filtering = !!q.trim() || filterCount > 0
   const matches = useCallback((c: Card) => {
     const s = q.trim().toLowerCase()
     if (s && !(c.title + ' ' + c.description + ' ' + c.labels.join(' ')).toLowerCase().includes(s)) return false
@@ -361,7 +361,6 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
   }
   const clearFilters = () => { setQ(''); setPrios([]); setLabel(null) }
   const total = Object.keys(board.cards).length
-  const doneCount = board.columns.filter((c) => c.isDone).reduce((n, c) => n + c.cardIds.length, 0)
 
   const exportJson = () => {
     const a = document.createElement('a')
@@ -443,34 +442,28 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
         <motion.header className="topbar" initial={{ y: -30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 200, damping: 22 }}>
           <div className="brand">
             <img className="logo" src="/favicon.svg" alt="" />
-            <div>
-              <input className="board-title" value={board.title} onChange={(e) => dispatch({ t: 'rename', title: e.target.value })}
+            <input className="board-title" value={board.title} onChange={(e) => dispatch({ t: 'rename', title: e.target.value })}
                 onFocus={() => { beforeRename.current = boardRef.current }} onBlur={commitRename} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur() }} aria-label="Board title" spellCheck={false} />
-              <div className="progress-line">
-                <span><CountUp value={doneCount} /> of {total} done</span>
-                <SyncState state={saveFailed || syncFailed ? 'failed' : saving ? 'saving' : 'saved'} />
-              </div>
-            </div>
+            <SyncState state={saveFailed || syncFailed ? 'failed' : saving ? 'saving' : 'saved'} />
           </div>
 
           <div className="search">
             <Search size={15} />
-            <input ref={searchRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search cards" aria-label="Search cards" onKeyDown={(e) => { if (e.key === 'Enter') nextMatch(); if (e.key === 'Escape') { setQ(''); e.currentTarget.blur() } }} />
-            {q ? <button className="icon-btn sm" onClick={() => setQ('')} aria-label="Clear search"><X size={13} /></button> : <kbd>/</kbd>}
+            <input ref={searchRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search cards" aria-label="Search cards" title="Search (/)" onKeyDown={(e) => { if (e.key === 'Enter') nextMatch(); if (e.key === 'Escape') { setQ(''); e.currentTarget.blur() } }} />
+            {q ? <button className="icon-btn sm" onClick={() => setQ('')} aria-label="Clear search"><X size={13} /></button> : null}
+            <button className={`filter-btn ${showFilters || filterCount ? 'active' : ''}`} onClick={() => setShowFilters((v) => !v)} aria-label={filterCount ? `Filter (${filterCount} active)` : 'Filter'} aria-expanded={showFilters}>
+              <Filter size={14} />Filter{filterCount > 0 && <b>{filterCount}</b>}
+            </button>
           </div>
 
           <div className="actions">
-            <button className={`btn ${showFilters || filtering ? 'active' : ''}`} onClick={() => setShowFilters((v) => !v)} aria-label={filtering ? 'Filter (active)' : 'Filter'} aria-expanded={showFilters}>
-              <Filter size={15} /><span className="lbl">Filter</span>{filtering && <span className="dot" />}
-            </button>
-            <span className="vr" />
-            <button className="icon-btn" disabled={!canUndo} onClick={() => dispatch({ t: 'undo' })} aria-label="Undo" title={`Undo (${MOD}+Z)`}><Undo2 size={17} /></button>
-            <button className="icon-btn" disabled={!canRedo} onClick={() => dispatch({ t: 'redo' })} aria-label="Redo" title="Redo" data-hide-sm><Redo2 size={17} /></button>
-            <button className={`icon-btn ${insights ? 'active' : ''}`} onClick={toggleInsights} aria-label="Insights" aria-expanded={insights} title="Insights (I)" data-hide-sm><BarChart3 size={17} /></button>
+            {(canUndo || canRedo) && <>
+              <button className="icon-btn" disabled={!canUndo} onClick={() => dispatch({ t: 'undo' })} aria-label="Undo" title={`Undo (${MOD}+Z)`}><Undo2 size={17} /></button>
+              {canRedo && <button className="icon-btn" onClick={() => dispatch({ t: 'redo' })} aria-label="Redo" title={`Redo (${MOD}+Shift+Z)`}><Redo2 size={17} /></button>}
+            </>}
+            <button className={`btn ${insights ? 'active' : ''}`} onClick={toggleInsights} aria-label="Insights" aria-expanded={insights} title="Insights (I)" data-hide-sm><BarChart3 size={16} /><span className="lbl">Insights</span></button>
             <AskButton session={session} open={chat} onClick={toggleChat} />
             <button className="btn primary new-card" onClick={() => setComposer(board.columns[0]?.id ?? null)} disabled={!board.columns.length} aria-label="New card" title="New card (N)" data-hide-sm><Plus size={16} /><span className="lbl">New card</span></button>
-            <button className="btn kbd-btn" onClick={() => setPalette(true)}><Menu size={15} />Commands<kbd>{MOD} K</kbd></button>
-            <button className="icon-btn menu-btn" onClick={() => setPalette(true)} aria-label="All commands" title="All commands"><Menu size={18} /></button>
             <AccountMenu
               theme={theme} cardCount={total} onTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} onLabels={() => setEditLabels(true)}
               onInsights={toggleInsights} onCommands={() => setPalette(true)} onImport={importJson} onExport={exportJson} onEmpty={startEmpty} onLogOut={logOut}
@@ -596,8 +589,9 @@ function FlowLine({ board }: { board: Board }) {
   )
 }
 
+/** Just an icon while all is well; it only speaks up when something is wrong. */
 function SyncState({ state }: { state: 'saved' | 'saving' | 'failed' }) {
   const [Icon, text, title] = state === 'saved' ? [Cloud, 'Saved', 'Everything is saved to the cloud']
     : state === 'saving' ? [CloudUpload, 'Saving…', 'Saving to the cloud'] : [CloudOff, 'Not synced', 'Some changes are not in the cloud yet']
-  return <span className={`sync ${state}`} title={title}><Icon size={13} />{text}</span>
+  return <span className={`sync ${state}`} title={title}><Icon size={15} /><span className={state === 'failed' ? '' : 'sr-only'}>{text}</span></span>
 }

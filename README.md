@@ -48,8 +48,8 @@ npm run dev          # http://localhost:5173
 
 **Safety net**
 - Undo/redo for moves, edits and deletes (with an Undo button on delete toasts).
-- A “Saved” / “Saving…” / “Not synced” indicator under the board name.
-- The account menu (top right) holds the theme, labels, import/export, a fresh empty board and log out.
+- A cloud icon beside the board name shows whether everything is saved; it reads “Not synced” when something is wrong.
+- The account menu (top right) holds all commands, the theme, labels, import/export, a fresh empty board and log out.
 - JSON import/export, light and dark themes (follows your system by default), and sync between open tabs.
 
 ## Keyboard

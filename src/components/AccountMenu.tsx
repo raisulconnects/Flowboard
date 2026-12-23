@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { BarChart3, CircleUser, Download, FilePlus2, LogOut, Menu, Moon, Sun, Tags, Upload } from 'lucide-react'
 import { supabase } from '../supabase'
+import { MOD } from '../utils'
 
 interface Props {
   theme: 'dark' | 'light'; cardCount: number
@@ -47,7 +48,7 @@ export function AccountMenu(p: Props) {
           <motion.div ref={menu} className="popover account-menu" style={at} initial={{ opacity: 0, scale: 0.94, y: -6 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: -4 }} transition={{ duration: 0.14 }}>
             {email && <p title={email}>{email}</p>}
             <button className="only-sm" onClick={run(p.onInsights)}><BarChart3 size={15} />Insights</button>
-            <button className="only-sm" onClick={run(p.onCommands)}><Menu size={15} />All commands</button>
+            <button onClick={run(p.onCommands)}><Menu size={15} />All commands<kbd>{MOD} K</kbd></button>
             <button onClick={p.onTheme}>{p.theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}{p.theme === 'dark' ? 'Light theme' : 'Dark theme'}</button>
             <button onClick={run(p.onLabels)}><Tags size={15} />Edit labels</button>
             <hr />
