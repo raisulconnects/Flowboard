@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Add a card to Flowboard</title>
+    <link rel="stylesheet" href="./quickadd.css" />
+  </head>
+  <body>
+    <form id="form" autocomplete="off">
+      <input id="title" type="text" maxlength="300" placeholder="What needs doing?" aria-label="Card title" autofocus />
+      <div class="row">
+        <button type="button" class="chip" id="today" aria-pressed="false">Today</button>
+        <button type="button" class="chip" id="tomorrow" aria-pressed="false">Tomorrow</button>
+        <input id="due" type="date" aria-label="Due date" max="9999-12-31" />
+        <input id="time" type="time" aria-label="Due time" />
+        <button type="submit" class="add" id="add">Add</button>
+      </div>
+      <label class="when" id="when" hidden>Remind me <select id="remind"></select></label>
+      <div class="note" id="note" hidden>
+        <span id="message" role="status"></span>
+        <button type="button" class="chip" id="open" hidden>Open Flowboard</button>
+      </div>
+    </form>
+    <script src="./quickadd.js"></script>
+  </body>
+</html>

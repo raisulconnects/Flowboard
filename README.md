@@ -1,27 +1,42 @@
 # Flowboard
 
-A fast, polished Kanban board that opens instantly from your browser and syncs to your own Supabase project. Log in to reach your board from any device, keep working offline, and export it as JSON at any time.
+A fast, personal Kanban board for the browser and the Windows desktop. It opens instantly, works offline, and syncs through your own Supabase project.
 
-Built with React 19, TypeScript and Vite. Drag-and-drop uses [`@dnd-kit`](https://dndkit.com), animation uses [`motion`](https://motion.dev), icons come from `lucide-react`.
+![Flowboard in the dark theme](docs/board.png)
+
+| App | Where | What it adds |
+| --- | --- | --- |
+| **Web** | this folder | The board itself, on desktop and phone browsers |
+| **Desktop** | [`desktop/`](desktop/README.md) | Reminders, quick add from any app, tray icon, start with Windows |
+
+Both apps show the same board from the same code in `src/`. A change there reaches the web app right away and the desktop app with its next build.
+
+Built with React 19, TypeScript and Vite. Drag-and-drop uses [`@dnd-kit`](https://dndkit.com), animation uses [`motion`](https://motion.dev), icons come from `lucide-react`. The desktop app uses Electron.
 
 ## Quick start
 
-Requires Node.js 20 or newer.
+Needs Node.js 22 or newer.
 
 ```bash
+git clone https://github.com/raisulconnects/Flowboard.git
+cd Flowboard
 npm install
 npm run dev          # http://localhost:5173
 ```
 
-| Script              | What it does                                              |
-| ------------------- | --------------------------------------------------------- |
-| `npm run dev`       | Start the dev server with hot reload                      |
-| `npm run build`     | Type-check and create a production build in `dist/`       |
-| `npm run preview`   | Serve the production build locally (lighter than dev)     |
-| `npm run typecheck` | TypeScript only                                           |
-| `npm run lint`      | Lint with oxlint                                          |
-| `npm test`          | Run the unit tests (vitest)                               |
-| `npm run check`     | Typecheck, lint, tests and build in one go                |
+Flowboard has a login screen but no sign-up: accounts are created in the Supabase project. To use your own project, see [Configuration](#configuration).
+
+To build the desktop app, install the web app as above, then follow [`desktop/README.md`](desktop/README.md).
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Start the dev server with hot reload |
+| `npm run build` | Type-check and create a production build in `dist/` |
+| `npm run preview` | Serve the production build locally |
+| `npm run typecheck` | TypeScript only |
+| `npm run lint` | Lint both apps with oxlint |
+| `npm test` | Run the web app's unit tests |
+| `npm run check` | Typecheck, lint, tests and build in one go |
 
 ## Features
 
@@ -33,7 +48,7 @@ npm run dev          # http://localhost:5173
 
 **Cards**
 - Your own labels: add, rename, recolor and delete them from the account menu, the filter bar or a card.
-- Title, description, priority, labels, due date and subtasks with progress.
+- Title, description, priority, labels, due date and time, reminder, and subtasks with progress.
 - Due dates show as overdue, soon or done. Quick-add with `Enter`; detailed editing in the card dialog.
 
 **Finding things**
@@ -78,14 +93,18 @@ Press `?` in the app to see this list.
 - On phones the board shows one column at a time and snaps as you swipe. The card editor and insights open as bottom sheets (swipe down to close).
 - Buttons grow to 44px on touch devices.
 
-## Desktop app
+## Configuration
 
-The Windows app lives in its own project, `Kanban Board PC App`, and shows this same UI. This project only holds the parts both share:
+Without any configuration the app uses the Supabase project named in `src/supabase.ts`. To use another one, create `.env.local` in this folder; both apps read it when they are built:
 
-- `src/desktop.ts` describes what the desktop app offers the page. In a browser it is undefined and everything below is off.
-- **Reminders** (`src/reminders.ts`): on the due day, the day before, at the due time, and a daily overdue summary. Each can be switched off in **Settings** (account menu), and a card can have its own reminder. Reminders missed while the computer was off appear at the next start.
-- **Quick add** from any app with a global shortcut, `Ctrl Alt N` unless you change it in Settings.
-- Reminder settings are kept per device (`flowboard.reminders`). Due times and a card's own reminder are part of the board and sync.
+```ini
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_KEY=your-publishable-key
+```
+
+Use the publishable key only, never a secret or `service_role` key: it ends up in the built app, and row-level security is what protects the data.
+
+The project needs a table `boards` with one row per user: `user_id` (unique), `data` (JSON), `version` (integer) and `updated_at` (timestamp), with row-level security that limits each user to their own row.
 
 ## Data and reliability
 
@@ -93,7 +112,6 @@ The Windows app lives in its own project, `Kanban Board PC App`, and shows this 
 - The first login uploads the board already in this browser. If a device and the cloud both changed, the app asks which version to keep.
 - **Log out** (account menu) removes the local copy, and refuses while changes are still waiting to upload.
 - The OpenRouter key and chosen model stay on this device: in `localStorage` under `flowboard.ai`, except that the desktop app encrypts the key with your operating system account. They are never uploaded or exported, and logging out removes them. Messages and card text go to the chosen model. The chat itself is kept only until reload.
-- To use another Supabase project, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` (publishable key only) in `.env.local`.
 - Saved data and imported files are validated and repaired on load (`src/storage.ts`). Corrupt data falls back to the demo board instead of crashing; imports over 5 MB are rejected.
 - Saves are debounced and flushed when the tab is hidden or closed. A banner appears if the browser refuses to store data.
 - A render crash shows a recovery screen with Reload, Download backup and Reload from cloud.
@@ -103,7 +121,24 @@ The Windows app lives in its own project, `Kanban Board PC App`, and shows this 
 ## Project structure
 
 ```
-src/
+src/            The board, shared by every app
+public/         Web icons and manifest
+docs/           Pictures for the READMEs
+desktop/        The desktop app: window, tray, notifications, installer
+```
+
+Where a change belongs:
+
+- **The board** (cards, design, features): `src/`.
+- **Only Windows or Mac needs it:** `desktop/`.
+- **The board has to talk to the desktop app:** describe it in `src/desktop.ts`, which both sides are typed against. In a browser `desktop` is undefined, so the feature must stay off there.
+- **A new card field:** add it to `src/types.ts` and to `sanitizeBoard` in `src/storage.ts`, which drops anything it does not know. Then update every installed app before using the field, because an older version would erase it.
+
+Each app has its own `package.json` and `node_modules`, so the web app installs without Electron.
+
+### Inside `src/`
+
+```
   App.tsx               Board shell: drag-and-drop, filters, shortcuts, toasts
   store.ts              Reducer, undo/redo history, persistence hook
   storage.ts            Load/save, validation and repair of untrusted data
@@ -111,7 +146,7 @@ src/
   remote.ts, supabase.ts  Supabase queries and client
   reminders.ts          Which reminders are due, and when
   desktop.ts, useDesktop.ts  Connection to the desktop app
-  desktop.css, shortcut.ts   Its title bar, settings and shortcut recorder
+  desktop.css, shortcut.ts  Its title bar, settings and shortcut recorder
   ai/context.ts         What the model sees: rules, date and board
   ai/tools.ts           Tools the model may call, and the checks on each call
   ai/agent.ts           The loop: ask, run tools, send results back
@@ -134,9 +169,9 @@ src/
     ConflictDialog.tsx  Choose between device and cloud versions
     Skeletons.tsx       Loading placeholders
     ErrorBoundary.tsx   Crash recovery screen
-  __tests__/            Reducer and validation tests
+  __tests__/            Unit tests
 ```
 
-## Roadmap ideas
+## Ideas for later
 
-Accounts and cross-device sync, real-time collaboration, multiple boards and templates, calendar and timeline views, comments and attachments, an archive with restore, browser (Playwright) tests and CI, and virtualised lists for very large columns.
+An Android app built on `src/`, a Mac build of the desktop app, multiple boards, a calendar view, comments and attachments, and an archive with restore.

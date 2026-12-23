@@ -1,0 +1,7 @@
+node_modules
+build
+dist
+test-results
+*.log
+e2e/.app
+e2e/shots
