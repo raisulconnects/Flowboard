@@ -1,4 +1,4 @@
-.chat { position: fixed; z-index: 60; top: 106px; right: 16px; bottom: 16px; width: 400px; display: flex; flex-direction: column; border-radius: 22px; background: var(--bg2); border: 1px solid var(--border-2); box-shadow: var(--shadow-lg); overflow: hidden; overflow-wrap: anywhere; }
+.chat { position: fixed; z-index: 60; top: calc(var(--bar-h) + 16px); right: 20px; bottom: 20px; width: 400px; display: flex; flex-direction: column; border-radius: 14px; background: var(--bg2); border: 1px solid var(--border-2); box-shadow: var(--shadow-lg); overflow: hidden; overflow-wrap: anywhere; }
 .chat-head { flex: none; display: flex; align-items: center; gap: 2px; padding: 12px 12px 8px 20px; }
 .chat-head h2 { flex: 1; font: 700 17px var(--display); letter-spacing: -.015em; }
 .chat-body { position: relative; flex: 1; min-height: 0; display: flex; }

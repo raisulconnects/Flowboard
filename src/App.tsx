@@ -7,7 +7,7 @@ import {
 import { SortableContext, horizontalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import {
-  BarChart3, Keyboard, Download, Filter, LayoutGrid, Moon, Plus, RotateCcw, Redo2, Search, Sparkles, Sun, Trash2, Undo2, Upload, X, Columns3, Menu, PartyPopper, Cloud, CloudOff, CloudUpload, FilePlus2, LogOut, Tags, MessageCircle,
+  BarChart3, Keyboard, Download, Filter, Moon, Plus, RotateCcw, Redo2, Search, Sparkles, Sun, Trash2, Undo2, Upload, X, Columns3, Menu, PartyPopper, Cloud, CloudOff, CloudUpload, FilePlus2, LogOut, Tags, MessageCircle,
 } from 'lucide-react'
 import { useBoard } from './store'
 import { PRIORITIES, type Board, type Card, type Priority } from './types'
@@ -362,7 +362,6 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
   const clearFilters = () => { setQ(''); setPrios([]); setLabel(null) }
   const total = Object.keys(board.cards).length
   const doneCount = board.columns.filter((c) => c.isDone).reduce((n, c) => n + c.cardIds.length, 0)
-  const pct = total ? (doneCount / total) * 100 : 0
 
   const exportJson = () => {
     const a = document.createElement('a')
@@ -443,12 +442,11 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
         <h1 className="sr-only">{board.title || 'Untitled board'}</h1>
         <motion.header className="topbar" initial={{ y: -30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 200, damping: 22 }}>
           <div className="brand">
-            <div className="logo"><LayoutGrid size={18} strokeWidth={2.2} /></div>
+            <img className="logo" src="/favicon.svg" alt="" />
             <div>
               <input className="board-title" value={board.title} onChange={(e) => dispatch({ t: 'rename', title: e.target.value })}
                 onFocus={() => { beforeRename.current = boardRef.current }} onBlur={commitRename} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur() }} aria-label="Board title" spellCheck={false} />
               <div className="progress-line">
-                <div className="bar"><motion.i animate={{ width: `${pct}%` }} transition={{ type: 'spring', stiffness: 90, damping: 18 }} /></div>
                 <span><CountUp value={doneCount} /> of {total} done</span>
                 <SyncState state={saveFailed || syncFailed ? 'failed' : saving ? 'saving' : 'saved'} />
               </div>
@@ -470,6 +468,7 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
             <button className="icon-btn" disabled={!canRedo} onClick={() => dispatch({ t: 'redo' })} aria-label="Redo" title="Redo" data-hide-sm><Redo2 size={17} /></button>
             <button className={`icon-btn ${insights ? 'active' : ''}`} onClick={toggleInsights} aria-label="Insights" aria-expanded={insights} title="Insights (I)" data-hide-sm><BarChart3 size={17} /></button>
             <AskButton session={session} open={chat} onClick={toggleChat} />
+            <button className="btn primary new-card" onClick={() => setComposer(board.columns[0]?.id ?? null)} disabled={!board.columns.length} aria-label="New card" title="New card (N)" data-hide-sm><Plus size={16} /><span className="lbl">New card</span></button>
             <button className="btn kbd-btn" onClick={() => setPalette(true)}><Menu size={15} />Commands<kbd>{MOD} K</kbd></button>
             <button className="icon-btn menu-btn" onClick={() => setPalette(true)} aria-label="All commands" title="All commands"><Menu size={18} /></button>
             <AccountMenu
@@ -477,6 +476,7 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
               onInsights={toggleInsights} onCommands={() => setPalette(true)} onImport={importJson} onExport={exportJson} onEmpty={startEmpty} onLogOut={logOut}
             />
           </div>
+          <FlowLine board={board} />
         </motion.header>
 
         <AnimatePresence initial={false}>
@@ -583,6 +583,16 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
       </div>
     </MotionConfig>
     </LabelColors>
+  )
+}
+
+/** How the cards are spread over the columns, in column colors. */
+function FlowLine({ board }: { board: Board }) {
+  const total = board.columns.reduce((n, c) => n + c.cardIds.length, 0)
+  return (
+    <div className={`flow ${total ? '' : 'empty'}`} role="img" aria-label={`Cards per column: ${board.columns.map((c) => `${c.title} ${c.cardIds.length}`).join(', ')}`}>
+      {board.columns.map((c) => <i key={c.id} style={{ flexGrow: c.cardIds.length, '--c': c.color } as React.CSSProperties} />)}
+    </div>
   )
 }
 

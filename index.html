@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0e1013" />
+    <meta name="theme-color" content="#0c1213" />
     <meta name="description" content="Flowboard — a fast, keyboard-friendly Kanban board that runs entirely in your browser. No account, your data stays on your device." />
     <meta name="color-scheme" content="dark light" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -14,10 +14,10 @@
       try { var t = localStorage.getItem('flowboard.theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); document.documentElement.dataset.theme = t } catch (e) {}
     </script>
     <style>
-      html { background: #0e1013 } html[data-theme=light] { background: #f4f3ef }
-      .boot { display: flex; flex-direction: column; gap: 18px; padding: 14px 16px; height: 100vh; overflow: hidden }
-      .boot i { display: block; border-radius: 14px; background: linear-gradient(100deg, rgba(128,128,128,.12) 30%, rgba(128,128,128,.22) 50%, rgba(128,128,128,.12) 70%); background-size: 250% 100%; animation: bs 1.3s linear infinite }
-      .boot .bar { height: 62px; border-radius: 18px } .boot .row { display: flex; gap: 16px; padding: 0 8px } .boot .col { flex: 1 0 282px; max-width: 340px; display: flex; flex-direction: column; gap: 10px; padding: 14px 10px; border-radius: 20px; background: rgba(128,128,128,.06) }
+      html { background: #0c1213 } html[data-theme=light] { background: #fcfdfd }
+      .boot { display: flex; flex-direction: column; gap: 16px; padding: 0 0 20px; height: 100vh; overflow: hidden }
+      .boot i { display: block; border-radius: 10px; background: linear-gradient(100deg, rgba(128,128,128,.12) 30%, rgba(128,128,128,.22) 50%, rgba(128,128,128,.12) 70%); background-size: 250% 100%; animation: bs 1.3s linear infinite }
+      .boot .bar { flex: none; height: 63px; border-radius: 0 } .boot .row { flex: 1; display: flex; gap: 12px; padding: 0 20px } .boot .col { flex: 1 0 256px; max-width: 400px; display: flex; flex-direction: column; gap: 8px; padding: 14px 10px; border-radius: 14px; background: rgba(128,128,128,.06) }
       .boot .col i:first-child { height: 20px; width: 40%; margin-bottom: 6px } .boot .col i:not(:first-child) { height: 92px }
       @keyframes bs { to { background-position: -150% 0 } } @media (prefers-reduced-motion: reduce) { .boot i { animation: none } }
     </style>

@@ -2,13 +2,21 @@ import { memo, use, useState, type CSSProperties } from 'react'
 import { defaultAnimateLayoutChanges, useSortable, type AnimateLayoutChanges } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { motion } from 'motion/react'
-import { AlignLeft, CalendarDays, Check, CheckSquare, Flame, ArrowUp, Equal, ArrowDown, Trash2 } from 'lucide-react'
+import { CalendarDays, Check, Flame, ArrowUp, Equal, ArrowDown, Trash2 } from 'lucide-react'
 import { LabelColors } from '../labels'
 import { PRIORITIES, type Card, type Priority } from '../types'
 import { dueInfo } from '../utils'
 
 const PIcon: Record<Priority, typeof Flame> = { urgent: Flame, high: ArrowUp, medium: Equal, low: ArrowDown }
 const PColor: Record<Priority, string> = { urgent: '#ef4444', high: '#f59e0b', medium: '#3b82f6', low: '#64748b' }
+
+function Ring({ value }: { value: number }) {
+  return (
+    <svg className="ring" width={14} height={14} viewBox="0 0 14 14" aria-hidden="true">
+      <circle cx={7} cy={7} r={5.5} /><circle cx={7} cy={7} r={5.5} pathLength={1} strokeDasharray={1} strokeDashoffset={1 - value} />
+    </svg>
+  )
+}
 
 interface ViewProps {
   card: Card
@@ -34,27 +42,21 @@ export const CardView = memo(function CardView({ card, done, dim, overlay, place
       onClick={onOpen}
       style={{ '--pc': PColor[card.priority] } as CSSProperties}
     >
-      {!plain && <span className="card-edge" />}
-      {(!plain || card.labels.length > 0) && <div className="card-labels">
-        {!plain && <span className="prio" title={`${card.priority} priority`}><P size={13} strokeWidth={2.6} />{PRIORITIES.find((p) => p.id === card.priority)?.label}</span>}
-        {card.labels.map((l) => (
-          <span key={l} className="chip" style={{ '--c': colors[l] ?? '#888888' } as CSSProperties}>{l}</span>
-        ))}
-      </div>}
       <div className="card-title">
         {done && <span className="tick"><Check size={11} strokeWidth={3.5} /></span>}
         <span>{card.title}</span>
       </div>
-      {card.description && <p className="card-desc"><AlignLeft size={12} />{card.description}</p>}
-      {total > 0 && (
-        <div className="card-progress" title={`${doneCount}/${total} subtasks`}>
-          <div className="bar"><i style={{ width: `${(doneCount / total) * 100}%` }} /></div>
-        </div>
-      )}
-      <div className="card-meta">
+      {card.description && <p className="card-desc">{card.description}</p>}
+      {card.labels.length > 0 && <div className="card-labels">
+        {card.labels.map((l) => (
+          <span key={l} className="chip" style={{ '--c': colors[l] ?? '#888888' } as CSSProperties}>{l}</span>
+        ))}
+      </div>}
+      {(!plain || due || total > 0) && <div className="card-meta">
+        {!plain && <span className="prio" title={`${card.priority} priority`}><P size={13} strokeWidth={2.6} />{PRIORITIES.find((p) => p.id === card.priority)?.label}</span>}
         {due && <span className={`due due-${due.tone}`}><CalendarDays size={12} />{due.label}</span>}
-        {total > 0 && <span className="sub"><CheckSquare size={12} />{doneCount}/{total}</span>}
-      </div>
+        {total > 0 && <span title={`${doneCount} of ${total} subtasks done`}><Ring value={doneCount / total} />{doneCount}/{total}</span>}
+      </div>}
       {onDelete && !overlay && (
         <button
           className="card-del" tabIndex={-1} aria-label="Delete card" title="Delete"

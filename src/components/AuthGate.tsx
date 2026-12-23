@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { isAuthRetryableFetchError } from '@supabase/supabase-js'
-import { Eye, EyeOff, LayoutGrid } from 'lucide-react'
+import { Eye, EyeOff } from 'lucide-react'
 import { AUTH_KEY, supabase } from '../supabase'
 import { loadBoard } from '../storage'
 import { cachedUser, clearLocal, sync } from '../sync'
@@ -94,7 +94,7 @@ function Login() {
   return (
     <main className="login">
       <form onSubmit={submit}>
-        <div className="logo"><LayoutGrid size={18} strokeWidth={2.2} /></div>
+        <img className="logo" src="/favicon.svg" alt="" />
         <h1>Log in to Flowboard</h1>
         <label>Email<input name="email" type="email" autoComplete="username" required autoFocus /></label>
         <div className="pw">

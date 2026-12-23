@@ -128,7 +128,7 @@ export const ColumnView = memo(function ColumnView(p: Props) {
               />
             ))}
             {cards.length === 0 && !p.composing && (
-              <div className="col-empty"><span>Drop cards here</span></div>
+              <p className="col-empty">No cards yet. Add one or drag it here.</p>
             )}
           </div>
         </SortableContext>

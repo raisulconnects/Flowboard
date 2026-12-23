@@ -63,7 +63,7 @@ export default function CardModal({ board, id, dispatch, onClose, onDelete, onEd
             <textarea className="field" aria-labelledby="f-desc" rows={4} value={desc} placeholder="Add more detail…" onChange={(e) => setDesc(e.target.value)} onBlur={saveText} />
 
             <h4><ListChecks size={14} />Subtasks {card.subtasks.length > 0 && <small>{done}/{card.subtasks.length}</small>}</h4>
-            {card.subtasks.length > 0 && <div className="bar big"><motion.i animate={{ width: `${pct}%` }} transition={{ type: 'spring', stiffness: 140, damping: 20 }} /></div>}
+            {card.subtasks.length > 0 && <div className="bar"><motion.i animate={{ width: `${pct}%` }} transition={{ type: 'spring', stiffness: 140, damping: 20 }} /></div>}
             <ul className="subtasks">
               {card.subtasks.map((s) => (
                 <motion.li key={s.id} layout initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }}>
