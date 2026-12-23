@@ -38,17 +38,23 @@ const buzz = (p: number | number[]) => { try { navigator.vibrate?.(p) } catch { 
 /** `undo` is the board from before the action; Undo is offered only while that is still the latest history step. */
 interface Toast { id: number; msg: string; undo?: Board; icon?: 'party' }
 
-/** Columns step to the neighbouring column; the stock getter would snap to a card inside the same column. */
+/** Left and right step to the neighbouring column. The stock getter compares corners, so it would skip an empty full-height column. */
 const keyboardCoordinates: KeyboardCoordinateGetter = (e, args) => {
-  const { active, over, droppableContainers, droppableRects } = args.context
-  if (active?.data.current?.type !== 'column') return sortableKeyboardCoordinates(e, args)
+  const { active, over, collisionRect, droppableContainers, droppableRects } = args.context
   const step = e.code === 'ArrowRight' ? 1 : e.code === 'ArrowLeft' ? -1 : 0
-  if (!step) return
+  const isColumn = active?.data.current?.type === 'column'
+  if (!step) return isColumn ? undefined : sortableKeyboardCoordinates(e, args)
   e.preventDefault()
-  const ids = droppableContainers.getEnabled().filter((c) => c.data.current?.type === 'column')
-    .map((c) => ({ id: c.id, rect: droppableRects.get(c.id) })).filter((c) => c.rect).sort((a, b) => a.rect!.left - b.rect!.left)
-  const rect = ids[ids.findIndex((c) => c.id === (over?.id ?? active.id)) + step]?.rect
-  return rect ? { x: rect.left, y: rect.top } : undefined
+  const cols = droppableContainers.getEnabled().filter((c) => c.data.current?.type === 'column')
+    .flatMap((c) => { const rect = droppableRects.get(c.id); return rect ? [{ id: c.id, rect }] : [] }).sort((a, b) => a.rect.left - b.rect.left)
+  const at = over ?? active
+  const current = at?.data.current?.type === 'column' ? at.id : at?.data.current?.columnId
+  const from = cols.findIndex((c) => c.id === current)
+  const rect = from < 0 ? undefined : cols[from + step]?.rect
+  if (!rect) return
+  if (isColumn || !collisionRect) return { x: rect.left, y: rect.top }
+  // keep the card's height on screen, so it lands beside where it was
+  return { x: rect.left + (rect.width - collisionRect.width) / 2, y: Math.max(rect.top, Math.min(collisionRect.top, rect.bottom - collisionRect.height)) }
 }
 
 const DROP: DropAnimation = {
@@ -114,6 +120,14 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
   const toggleChat = useCallback(() => { setInsights(false); setChat((v) => !v) }, [])
   const [live, setLive] = useState('')
   const [composer, setComposer] = useState<string | null>(null)
+  const newCard = useCallback(() => {
+    const first = boardRef.current.columns[0]
+    if (!first) return
+    setComposer(first.id)
+    // a composer that is already open does not mount again, so bring it back into view and focus here
+    const box = document.querySelector('.column')?.querySelector<HTMLTextAreaElement>('.composer textarea')
+    box?.focus({ preventScroll: true }); box?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
+  }, [])
   const [toasts, setToasts] = useState<Toast[]>([])
   const searchRef = useRef<HTMLInputElement>(null)
   const [addingCol, setAddingCol] = useState(false)
@@ -337,14 +351,14 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
       if (isTyping() || mod || e.altKey || dialogOpen.current) return
       if (e.key === '?') { e.preventDefault(); setHelp((v) => !v); return }
       if (e.key === '/') { e.preventDefault(); searchRef.current?.focus() }
-      if (e.key.toLowerCase() === 'n' && boardRef.current.columns[0]) { e.preventDefault(); setComposer(boardRef.current.columns[0].id) }
+      if (e.key.toLowerCase() === 'n' && boardRef.current.columns[0]) { e.preventDefault(); newCard() }
       if (e.key.toLowerCase() === 'i') toggleInsights()
       if (e.key.toLowerCase() === 'c') { e.preventDefault(); toggleChat() }
       if (e.key === 'Escape' && !e.defaultPrevented) { setInsights(false); setChat(false) }
     }
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
-  }, [dispatch, toggleInsights, toggleChat])
+  }, [dispatch, toggleInsights, toggleChat, newCard])
 
   // ---------- derived ----------
   const matched = filtering ? board.columns.flatMap((c) => c.cardIds).filter((id) => matches(board.cards[id])) : []
@@ -392,7 +406,7 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
     if (!palette) return []
     const ic = (n: React.ReactNode) => n
     const base: Cmd[] = [
-      { id: 'new', group: 'Actions', label: 'New card', hint: 'N', icon: ic(<Plus size={15} />), run: () => setComposer(board.columns[0]?.id ?? null) },
+      { id: 'new', group: 'Actions', label: 'New card', hint: 'N', icon: ic(<Plus size={15} />), run: newCard },
       { id: 'col', group: 'Actions', label: 'New column', icon: ic(<Columns3 size={15} />), run: () => setAddingCol(true) },
       { id: 'help', group: 'Actions', label: 'Keyboard shortcuts', hint: '?', icon: ic(<Keyboard size={15} />), run: () => setHelp(true) },
       { id: 'ins', group: 'Actions', label: 'Toggle insights', hint: 'I', icon: ic(<BarChart3 size={15} />), run: toggleInsights },
@@ -458,13 +472,14 @@ export default function App({ user, signOut }: { user: string; signOut: () => Pr
           </div>
 
           <div className="actions">
+            {/* shown as a pair: if Redo came and went alone, Undo would move from under the pointer */}
             {(canUndo || canRedo) && <>
               <button className="icon-btn" disabled={!canUndo} onClick={() => dispatch({ t: 'undo' })} aria-label="Undo" title={`Undo (${MOD}+Z)`}><Undo2 size={17} /></button>
-              {canRedo && <button className="icon-btn" onClick={() => dispatch({ t: 'redo' })} aria-label="Redo" title={`Redo (${MOD}+Shift+Z)`}><Redo2 size={17} /></button>}
+              <button className="icon-btn" disabled={!canRedo} onClick={() => dispatch({ t: 'redo' })} aria-label="Redo" title={`Redo (${MOD}+Shift+Z)`}><Redo2 size={17} /></button>
             </>}
             <button className={`btn ${insights ? 'active' : ''}`} onClick={toggleInsights} aria-label="Insights" aria-expanded={insights} title="Insights (I)" data-hide-sm><BarChart3 size={16} /><span className="lbl">Insights</span></button>
             <AskButton session={session} open={chat} onClick={toggleChat} />
-            <button className="btn primary new-card" onClick={() => setComposer(board.columns[0]?.id ?? null)} disabled={!board.columns.length} aria-label="New card" title="New card (N)" data-hide-sm><Plus size={16} /><span className="lbl">New card</span></button>
+            <button className="btn primary new-card" onClick={newCard} disabled={!board.columns.length} aria-label="New card" title="New card (N)" data-hide-sm><Plus size={16} /><span className="lbl">New card</span></button>
             <AccountMenu
               theme={theme} cardCount={total} onTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} onLabels={() => setEditLabels(true)}
               onInsights={toggleInsights} onCommands={() => setPalette(true)} onImport={importJson} onExport={exportJson} onEmpty={startEmpty} onLogOut={logOut}

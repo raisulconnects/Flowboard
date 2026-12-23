@@ -122,7 +122,7 @@ kbd { font: 600 10.5px var(--font); padding: 2px 6px; border-radius: 5px; backgr
 .column.is-dragging { opacity: .6; box-shadow: 0 0 0 2px var(--col), 0 18px 36px -10px rgba(0,0,0,.5); }
 .column-slot:has(.is-dragging) { z-index: 5; }
 .column.is-over-wip { border-color: rgba(239,68,68,.5); }
-.col-head { display: flex; align-items: center; gap: 8px; padding: 12px 10px 8px 4px; cursor: grab; touch-action: manipulation; position: relative; user-select: none; }
+.col-head { display: flex; align-items: center; gap: 8px; padding: 12px 10px 6px 6px; cursor: grab; touch-action: manipulation; position: relative; user-select: none; }
 .col-head .grip { display: grid; place-items: center; padding: 4px 0; border-radius: 5px; cursor: grab; color: var(--text-3); opacity: 0; transition: .2s; }
 .column:hover .grip, .col-head .grip:focus-visible { opacity: 1; } @media (hover: none) { .col-head .grip { opacity: .7; } }
 .col-dot { width: 14px; height: 4px; border-radius: 2px; background: var(--col); flex: none; /* same shape as its piece of the flow line */ }
@@ -175,10 +175,10 @@ kbd { font: 600 10.5px var(--font); padding: 2px 6px; border-radius: 5px; backgr
 .labels form { display: flex; gap: 8px; } .labels form .btn { height: 40px; }
 .swatches button.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text-2); }
 
-.col-scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 2px 2px 6px; position: relative; scrollbar-gutter: stable both-edges; }
+.col-scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 4px 4px 6px; /* room for a card's focus ring */ position: relative; scrollbar-gutter: stable both-edges; }
 .col-list { display: flex; flex-direction: column; gap: 8px; min-height: 8px; }
 .col-empty { padding: 10px 12px 6px; color: var(--text-3); font-size: 13px; line-height: 1.5; }
-.add-card { display: flex; align-items: center; gap: 8px; margin: 0 10px 10px; padding: 9px 12px; border-radius: 8px; color: var(--text-3); font-weight: 600; font-size: 13px; transition: .2s; position: relative; }
+.add-card { display: flex; align-items: center; gap: 8px; margin: 0 12px 10px; padding: 9px 12px; border-radius: 8px; color: var(--text-3); font-weight: 600; font-size: 13px; transition: .2s; position: relative; }
 .add-card:hover { background: var(--surface-2); color: var(--text); }
 .composer { overflow: hidden; margin-top: 10px; }
 .composer textarea { width: 100%; resize: none; padding: 11px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--accent); outline: 0; line-height: 1.4; }
