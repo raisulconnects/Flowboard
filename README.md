@@ -106,6 +106,12 @@ Use the publishable key only, never a secret or `service_role` key: it ends up i
 
 The project needs a table `boards` with one row per user: `user_id` (unique), `data` (JSON), `version` (integer) and `updated_at` (timestamp), with row-level security that limits each user to their own row.
 
+## Hosting on Vercel
+
+Import the repository and keep the root directory as it is. `vercel.json` sets the build and the security headers.
+
+Its `Content-Security-Policy` lists every server the page may talk to. If you use another Supabase project or add an online service, add its address to `connect-src` there, or the hosted app cannot reach it.
+
 ## Data and reliability
 
 - The board lives in the Supabase table `boards` (one row per user, protected by row-level security). `localStorage` keeps a copy under `flowboard.v1`, so the app opens at once and works offline; edits upload when the connection returns.
